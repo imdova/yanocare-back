@@ -58,6 +58,7 @@ npm run admin:add -- name@example.com
 | `GET /requests/:reference/bookings`                                         | The booked visits                                                                             |
 | `POST /requests/:reference/cancel`                                          | Cancel the request and its open visits                                                        |
 | `POST /bookings/:code/reschedule`, `/feedback`                              | Another day, and what happened at the visit                                                   |
+| `GET /staff/home`                                                           | What waits for each role, and today in numbers                                                |
 | `/ops/...`                                                                  | The operations team: the queue, prescriptions, items, questions and offers                    |
 | `/ops/price-lists/...`                                                      | Hours and prices of each branch, kept in an Excel file                                        |
 | `GET /catalogue/items/:slug/prices`                                         | The lowest and highest price today                                                            |
@@ -106,6 +107,7 @@ src/
   account/             What patients may see, take away and delete
   operations/          Routes for the operations team
   notifications/       Messages to patients
+  staff-home/          What waits for each member of the team
   administration/      Places and staff access, and the first administrator
   audit/               Who opened a prescription or changed access
   sms/                 The text-message sender
