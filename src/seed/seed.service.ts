@@ -1,0 +1,46 @@
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import type { Connection, Model } from 'mongoose';
+import { Area } from '../areas/area.schema.js';
+import { CareService } from '../care-services/care-service.schema.js';
+import { areasData } from './areas.data.js';
+import { careServicesData } from './care-services.data.js';
+
+/**
+ * Creates indexes and the reference data the platform needs. Safe to run again:
+ * names and order follow the code, while states and active flags set by staff stay.
+ */
+@Injectable()
+export class SeedService {
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel(Area.name) private readonly areas: Model<Area>,
+    @InjectModel(CareService.name)
+    private readonly services: Model<CareService>,
+  ) {}
+
+  async run(): Promise<void> {
+    await this.connection.syncIndexes();
+    await this.areas.bulkWrite(
+      areasData.map(({ slug, ...area }, order) => ({
+        updateOne: {
+          filter: { slug },
+          update: { $set: { ...area, order }, $setOnInsert: { active: true } },
+          upsert: true,
+        },
+      })),
+    );
+    await this.services.bulkWrite(
+      careServicesData.map(({ slug, defaultState, ...service }, order) => ({
+        updateOne: {
+          filter: { slug },
+          update: {
+            $set: { ...service, order },
+            $setOnInsert: { defaultState },
+          },
+          upsert: true,
+        },
+      })),
+    );
+  }
+}

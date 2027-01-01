@@ -1,0 +1,22 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { AppModule } from '../app.module.js';
+import { Area, AreaSchema } from '../areas/area.schema.js';
+import {
+  CareService,
+  CareServiceSchema,
+} from '../care-services/care-service.schema.js';
+import { SeedService } from './seed.service.js';
+
+/** Imports the whole app so every collection's indexes are known. */
+@Module({
+  imports: [
+    AppModule,
+    MongooseModule.forFeature([
+      { name: Area.name, schema: AreaSchema },
+      { name: CareService.name, schema: CareServiceSchema },
+    ]),
+  ],
+  providers: [SeedService],
+})
+export class SeedModule {}
