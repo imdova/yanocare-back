@@ -51,6 +51,13 @@ export class CatalogueService {
       .map(({ item }) => toResponse(item));
   }
 
+  async list(kind: CatalogueKind): Promise<CatalogueItemResponse[]> {
+    const items = await this.items.find({ kind, active: true }).exec();
+    return items
+      .sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'))
+      .map(toResponse);
+  }
+
   async get(slug: string): Promise<CatalogueItemResponse> {
     const [item] = await this.requireAll([slug]);
     return toResponse(item);

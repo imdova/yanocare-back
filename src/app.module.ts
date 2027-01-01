@@ -7,6 +7,7 @@ import { BookingsModule } from './bookings/bookings.module.js';
 import { CareServicesModule } from './care-services/care-services.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { envSchema } from './config/env.schema.js';
+import { EnquiriesModule } from './enquiries/enquiries.module.js';
 import { HealthModule } from './health/health.module.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { RateLimitModule } from './infrastructure/rate-limit/rate-limit.module.js';
@@ -31,6 +32,7 @@ import { ServiceInterestsModule } from './service-interests/service-interests.mo
     BookingsModule,
     OperationsModule,
     AdministrationModule,
+    EnquiriesModule,
   ],
 })
 export class AppModule {}
