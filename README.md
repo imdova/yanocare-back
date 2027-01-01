@@ -76,6 +76,7 @@ npm run admin:add -- name@example.com
 | `/finance/...`                                                              | Commission rates, monthly statements and disputes                                             |
 | `GET /reports?days=`                                                        | Coverage, speed, completion and price accuracy by area                                        |
 | `/admin/service-states`, `/admin/areas`, `/admin/catalogue`, `/admin/audit` | What is open, the tests and scans, and who changed what                                       |
+| `/admin/places/...`                                                         | The file of each place: licence, tax, contact, contract, branches and papers                  |
 | `/admin/...`                                                                | Labs, scan centres, licence checks and staff access                                           |
 
 Every error has the same shape: `{ error: { code, message: { ar, en }, fields } }`.
@@ -109,6 +110,7 @@ src/
   account/             What patients may see, take away and delete
   operations/          Routes for the operations team
   notifications/       Messages to patients
+  place-files/         What each place gave us, and what is missing
   visit-board/         Every visit in one place for the team
   staff-home/          What waits for each member of the team
   administration/      Places and staff access, and the first administrator
@@ -136,6 +138,7 @@ See `deploy/README.md` for the server.
 - A work account and a patient account are never the same account, even for one person.
 - Every view of a prescription is written in the audit log first.
 - Commission is owed on completed visits only, at the rate on the day the patient accepted. A dispute pauses it.
+- A branch opens only when its place has a licence number, a photo of the licence and an end date that has not passed.
 - Only verified branches can be offered, and only doctors whose licence was checked are shown.
 - The database itself refuses to give one appointment time to two patients.
 - A new area that stores anything about patients registers with `PersonalData`, so export and deletion cover it.

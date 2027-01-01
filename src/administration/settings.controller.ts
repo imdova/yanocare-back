@@ -100,7 +100,7 @@ export class SettingsController {
   @Get('audit')
   @ApiOperation({ summary: 'Who opened or changed what' })
   async log(@Query('entity', { schema: entitySchema }) entity?: string) {
-    const entries = await this.audit.list(entity);
+    const entries = await this.audit.list(...(entity ? [entity] : []));
     const emails = await this.users.emailsOf(
       entries.map(({ actorUserId }) => actorUserId),
     );

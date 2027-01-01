@@ -14,10 +14,10 @@ export class AuditService {
     @InjectModel(AuditLog.name) private readonly logs: Model<AuditLog>,
   ) {}
 
-  /** The latest entries, or the latest about one record. */
-  async list(entity?: string): Promise<AuditEntry[]> {
+  /** The latest entries, or the latest about these records. */
+  async list(...entities: string[]): Promise<AuditEntry[]> {
     const rows = await this.logs
-      .find(entity ? { entity } : {})
+      .find(entities.length > 0 ? { entity: { $in: entities } } : {})
       .sort({ at: -1 })
       .limit(200);
     return rows.map(({ actorUserId, action, entity, at }) => ({

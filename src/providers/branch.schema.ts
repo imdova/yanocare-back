@@ -57,6 +57,10 @@ export class Branch {
   /** Set by an administrator after checking the licence. Needed before any offer. */
   @Prop({ type: Boolean, required: true, default: false })
   verified: boolean;
+
+  /** Set when an administrator closed it, and not for one that never opened. */
+  @Prop({ type: Date })
+  closedAt?: Date;
 }
 
 export type BranchDocument = HydratedDocument<Branch>;

@@ -17,6 +17,7 @@ import { LabScanRequestsModule } from './lab-scan-requests/lab-scan-requests.mod
 import { OffersModule } from './offers/offers.module.js';
 import { OperationsModule } from './operations/operations.module.js';
 import { AccountModule } from './account/account.module.js';
+import { PlaceFilesModule } from './place-files/place-files.module.js';
 import { PlacesModule } from './places/places.module.js';
 import { MedicineOrdersModule } from './medicine-orders/medicine-orders.module.js';
 import { PricesModule } from './prices/prices.module.js';
@@ -46,6 +47,7 @@ import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
     EnquiriesModule,
     PricesModule,
     PlacesModule,
+    PlaceFilesModule,
     ReportsModule,
     AccountModule,
     AppointmentsModule,

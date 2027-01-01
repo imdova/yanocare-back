@@ -10,6 +10,8 @@ import { Enquiry } from '../enquiries/enquiry.schema.js';
 import { Dispute } from '../finance/dispute.schema.js';
 import { LabScanRequest } from '../lab-scan-requests/lab-scan-request.schema.js';
 import { MedicineOrder } from '../medicine-orders/medicine-order.schema.js';
+import { Provider } from '../providers/provider.schema.js';
+import { addDays, cairoDate } from '../shared/cairo-date.js';
 import { Branch } from '../providers/branch.schema.js';
 import {
   ServiceInterest,
@@ -28,6 +30,7 @@ export const taskKeys = [
   'appointments',
   'disputes',
   'branches',
+  'licences',
   'doctors',
 ] as const;
 export type TaskKey = (typeof taskKeys)[number];
@@ -58,7 +61,14 @@ export class StaffTasksService {
         : []),
       ...(role === 'admin'
         ? [
-            this.task('branches', Branch, { verified: false }),
+            this.task('branches', Branch, { verified: false, closedAt: null }),
+            // It is about a date ahead, so nobody has waited.
+            this.task(
+              'licences',
+              Provider,
+              { licenceEndsOn: { $lte: addDays(cairoDate(new Date()), 30) } },
+              null,
+            ),
             this.task('doctors', Doctor, { verified: false }),
           ]
         : []),
@@ -93,17 +103,16 @@ export class StaffTasksService {
     key: TaskKey,
     entity: new () => T,
     waiting: QueryFilter<T>,
-    sinceField = 'createdAt',
+    sinceField: string | null = 'createdAt',
   ): Promise<StaffTask> {
     const model = this.model(entity);
-    const [count, oldest] = await Promise.all([
-      model.countDocuments(waiting),
-      model
-        .findOne(waiting)
-        .sort({ [sinceField]: 1 })
-        .select(sinceField)
-        .lean<Record<string, Date | undefined>>(),
-    ]);
+    const count = await model.countDocuments(waiting);
+    if (sinceField === null) return { key, count, since: null };
+    const oldest = await model
+      .findOne(waiting)
+      .sort({ [sinceField]: 1 })
+      .select(sinceField)
+      .lean<Record<string, Date | undefined>>();
     return { key, count, since: oldest?.[sinceField]?.toISOString() ?? null };
   }
 

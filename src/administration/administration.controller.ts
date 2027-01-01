@@ -4,14 +4,12 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Param,
   Post,
   Put,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { Types } from 'mongoose';
-import { AreasService } from '../areas/areas.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
@@ -26,16 +24,11 @@ import {
 } from '../providers/branch.response.js';
 import type { ProviderType } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
-import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
-  addBranchSchema,
   setStaffSchema,
   staffEmailSchema,
-  verifyBranchSchema,
-  type AddBranch,
   type SetStaff,
   type StaffEmail,
-  type VerifyBranch,
 } from './administration.schemas.js';
 
 /** Where each kind of place answers its requests. */
@@ -70,7 +63,6 @@ export interface InviteLinkResponse {
 export class AdministrationController {
   constructor(
     private readonly providers: ProvidersService,
-    private readonly areas: AreasService,
     private readonly accounts: StaffAccountsService,
     private readonly mailer: StaffMailer,
     private readonly audit: AuditService,
@@ -79,44 +71,6 @@ export class AdministrationController {
   @Get('branches')
   async branches(): Promise<BranchResponse[]> {
     return (await this.providers.listBranches({})).map(toBranchResponse);
-  }
-
-  @Post('branches')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Add a branch, with its lab or centre if new' })
-  async addBranch(
-    @Body({ schema: addBranchSchema })
-    { providerId, provider, branch }: AddBranch,
-  ): Promise<void> {
-    const area = await this.areas.requireBySlug(branch.area);
-    const details = {
-      areaId: area._id,
-      nameAr: branch.name.ar,
-      nameEn: branch.name.en,
-      addressAr: branch.address.ar,
-      addressEn: branch.address.en,
-      phone: branch.phone,
-      latitude: branch.latitude,
-      longitude: branch.longitude,
-    };
-    if (providerId) return this.providers.addBranch(providerId, details);
-    const { type, name, licenceNumber } = provider!;
-    return this.providers.add(
-      { type, licenceNumber, nameAr: name.ar, nameEn: name.en },
-      details,
-    );
-  }
-
-  @Put('branches/:id/verified')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Open or close a branch after a licence check' })
-  async verify(
-    @CurrentUser() admin: UserDocument,
-    @Param('id', { schema: objectIdSchema }) id: string,
-    @Body({ schema: verifyBranchSchema }) { verified }: VerifyBranch,
-  ): Promise<void> {
-    await this.providers.setVerified(id, verified);
-    await this.audit.record(admin._id, 'branch_changed', id);
   }
 
   @Get('staff')
