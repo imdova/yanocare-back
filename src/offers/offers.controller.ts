@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { SessionGuard } from '../auth/session.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
@@ -19,7 +19,7 @@ import { toOffersResponse, type OffersResponse } from './offers.response.js';
 import { OffersService } from './offers.service.js';
 
 @Controller('requests/:reference/offers')
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class OffersController {
   constructor(
     private readonly offers: OffersService,

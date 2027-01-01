@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { SessionGuard } from '../auth/session.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import { toBookingResponse, type BookingResponse } from './booking.response.js';
@@ -28,7 +28,7 @@ import {
 import { BookingsService } from './bookings.service.js';
 
 @Controller()
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class BookingsController {
   constructor(private readonly bookings: BookingsService) {}
 

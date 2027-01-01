@@ -14,13 +14,13 @@ import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { sessionCookie } from '../auth/session-cookie.js';
-import { SessionGuard } from '../auth/session.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import { AccountService, type PersonResponse } from './account.service.js';
 
 @Controller('account')
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class AccountController {
   constructor(private readonly account: AccountService) {}
 

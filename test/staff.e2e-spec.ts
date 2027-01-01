@@ -2,7 +2,7 @@ import { AuditLog } from '../src/audit/audit-log.schema.js';
 import { SignInCode } from '../src/auth/sign-in-code.schema.js';
 import { User } from '../src/auth/user.schema.js';
 import { Booking } from '../src/bookings/booking.schema.js';
-import { Clinic, inDays, labSlot, scanSlot, staffPassword } from './clinic.js';
+import { Clinic, inDays, labSlot, scanSlot } from './clinic.js';
 import { photo } from './patient.js';
 import { startTestApp, type TestApp } from './test-app.js';
 
@@ -218,79 +218,145 @@ describe('Operations, places and administration (e2e)', () => {
     await clinic.call(clinic.staff, 'get', '/admin/branches').expect(403);
   });
 
-  it('asks staff for a password after the mobile code', async () => {
-    const { patients } = clinic;
-    const mobile = patients.newMobile();
-    const set = (role: string | null, branchIds: string[] = []) =>
-      clinic.call(admin, 'put', '/admin/staff', { mobile, role, branchIds });
-    await set('provider').expect(400);
-    await set('provider', [clinic.lab]).expect(204);
+  describe('work accounts', () => {
+    const add = (email: string, changes: object = {}) =>
+      clinic.call(admin, 'put', '/admin/staff', {
+        email,
+        role: 'operations',
+        ...changes,
+      });
+    const queue = (cookie: string) =>
+      clinic.call(cookie, 'get', '/ops/requests');
 
-    const first = await patients.signIn(mobile);
-    const open = (cookie: string) =>
-      clinic.call(cookie, 'get', '/staff/bookings');
-    const access = async (cookie: string) =>
-      (await clinic.call(cookie, 'get', '/auth/me')).body.staffAccess;
-    expect((await open(first).expect(403)).body.error.code).toBe(
-      'password_needed',
-    );
-    expect(await access(first)).toBe('new_password');
-    const give = (cookie: string, step: string, password: string) =>
-      clinic.call(cookie, 'post', `/auth/staff/${step}`, { password });
-    await give(first, 'password', 'short').expect(400);
-    await give(first, 'password', staffPassword).expect(204);
-    await open(first).expect(200);
-
-    // Another device needs the code and the password. It cannot set a new one.
-    await test.model(SignInCode).deleteMany({ mobile });
-    const second = await patients.signIn(mobile);
-    expect(await access(second)).toBe('password');
-    await give(second, 'password', 'another phrase').expect(403);
-    await give(second, 'open', 'another phrase').expect(400);
-    await give(second, 'open', staffPassword).expect(204);
-    await open(second).expect(200);
-
-    await set(null).expect(204);
-    await open(second).expect(401);
-  });
-
-  it('locks after five wrong passwords, even sent at once', async () => {
-    const person = await clinic.addStaff('operations');
-    const give = (password: string) =>
-      clinic.call(person.cookie, 'post', '/auth/staff/open', { password });
-    const wrong = await Promise.all(
-      Array.from({ length: 8 }, () => give('not the phrase')),
-    );
-    const codes = wrong.map(({ body }) => body.error.code);
-    expect(codes.filter((code) => code === 'password_wrong')).toHaveLength(5);
-    expect(codes.filter((code) => code === 'password_locked')).toHaveLength(3);
-    await give(staffPassword).expect(429);
-    await test
-      .model(User)
-      .updateOne(
-        { mobile: person.mobile },
-        { passwordLockedUntil: new Date(0) },
+    it('opens with a private link that works once', async () => {
+      const { body } = await add(' New.Person@Example.com ').expect(200);
+      await clinic.workSignIn('new.person@example.com').expect(400);
+      const invite = await test
+        .http()
+        .post('/api/v1/auth/staff/invite')
+        .send(body)
+        .expect(200);
+      expect(invite.body).toEqual({
+        email: 'new.person@example.com',
+        codeGoesTo: null,
+      });
+      await clinic.acceptInvite(body.token, { password: 'short' }).expect(400);
+      const both = await Promise.all([
+        clinic.acceptInvite(body.token),
+        clinic.acceptInvite(body.token),
+      ]);
+      expect(new Set(both.map(({ status }) => status))).toEqual(
+        new Set([204, 400]),
       );
-    await give(staffPassword).expect(204);
-  });
 
-  it('keeps patients away from staff passwords', async () => {
-    const cookie = await clinic.patients.signIn();
-    await clinic
-      .call(cookie, 'post', '/auth/staff/password', {
-        password: staffPassword,
-      })
-      .expect(403);
-  });
+      const { headers } = await clinic
+        .workSignIn('NEW.person@example.com')
+        .expect(204);
+      expect(headers['set-cookie'][0]).toContain('Max-Age=43200');
+      await queue(headers['set-cookie'][0]).expect(200);
+    });
 
-  it('signs a person out everywhere when their password is reset', async () => {
-    const person = await clinic.addStaff('operations');
-    await clinic
-      .call(admin, 'post', '/admin/staff/reset-password', {
-        mobile: person.mobile,
-      })
-      .expect(204);
-    await clinic.call(person.cookie, 'get', '/ops/requests').expect(401);
+    it('confirms the mobile of a place with a code, once', async () => {
+      const email = 'lab@example.com';
+      const mobile = clinic.patients.newMobile();
+      const place = { role: 'provider', branchIds: [clinic.lab] };
+      await add(email, place).expect(400);
+      await add(email, { mobile }).expect(400);
+      const first = await add(email, { ...place, mobile }).expect(200);
+      const { token } = first.body;
+      await clinic.acceptInvite(token).expect(400);
+
+      // No message about visits before the number is confirmed.
+      await clinic.newBooking();
+      expect(test.sms.last.has(mobile)).toBe(false);
+
+      await clinic.sendInviteCode(token).expect(204);
+      const code = test.sms.codeFor(mobile);
+      await clinic.acceptInvite(token, { code }).expect(204);
+      await clinic.newBooking();
+      expect(test.sms.last.get(mobile)).toContain('/lab');
+
+      const again = await clinic
+        .call(admin, 'post', '/admin/staff/reset-password', { email })
+        .expect(200);
+      await clinic.acceptInvite(again.body.token).expect(204);
+    });
+
+    it('refuses a link after seven days', async () => {
+      const email = 'late@example.com';
+      const { body } = await add(email).expect(200);
+      await test
+        .model(User)
+        .updateOne({ email }, { inviteExpiresAt: new Date() });
+      const late = await clinic.acceptInvite(body.token).expect(400);
+      expect(late.body.error.code).toBe('invite_invalid');
+    });
+
+    it('locks after five wrong passwords, even sent at once', async () => {
+      const { email } = await clinic.addStaff('operations');
+      const wrong = await Promise.all(
+        Array.from({ length: 8 }, () => clinic.workSignIn(email, 'wrong one')),
+      );
+      expect(wrong.every(({ status }) => status === 400)).toBe(true);
+      await clinic.workSignIn(email).expect(400);
+      await test
+        .model(User)
+        .updateOne({ email }, { passwordLockedUntil: new Date(0) });
+      await clinic.workSignIn(email).expect(204);
+      // A right password starts the count again.
+      for (let i = 0; i < 4; i++) await clinic.workSignIn(email, 'wrong one');
+      await clinic.workSignIn(email).expect(204);
+      await clinic.workSignIn(email, 'wrong one').expect(400);
+      await clinic.workSignIn(email).expect(204);
+    });
+
+    it('answers the same for an unknown email and a wrong password', async () => {
+      const { email } = await clinic.addStaff('finance');
+      const unknown = await clinic.workSignIn('nobody@example.com');
+      const wrong = await clinic.workSignIn(email, 'wrong one');
+      expect(unknown.body).toEqual(wrong.body);
+    });
+
+    it('signs out everywhere on a new link or when removed', async () => {
+      const person = await clinic.addStaff('operations');
+      const { body } = await clinic
+        .call(admin, 'post', '/admin/staff/reset-password', {
+          email: person.email,
+        })
+        .expect(200);
+      await queue(person.cookie).expect(401);
+      await clinic.workSignIn(person.email).expect(400);
+      const { headers } = await clinic.acceptInvite(body.token).expect(204);
+      await clinic
+        .call(admin, 'post', '/admin/staff/remove', { email: person.email })
+        .expect(204);
+      await queue(headers['set-cookie'][0]).expect(401);
+      await clinic.workSignIn(person.email).expect(400);
+    });
+
+    it('never mixes a work account with a patient account', async () => {
+      const place = await clinic.addStaff('provider', [clinic.lab]);
+      await clinic.call(place.cookie, 'get', '/requests').expect(401);
+      await clinic.call(place.cookie, 'get', '/account/people').expect(401);
+      // The same mobile signs in as a patient, without any work access.
+      await test.model(SignInCode).deleteMany({ mobile: place.mobile });
+      const patient = await clinic.patients.signIn(place.mobile);
+      await clinic.call(patient, 'get', '/requests').expect(200);
+      const refused = await clinic
+        .call(patient, 'get', '/staff/bookings')
+        .expect(403);
+      expect(refused.body.error.code).toBe('work_account_needed');
+    });
+
+    it('takes access away from staff who signed in with a mobile', async () => {
+      const mobile = clinic.patients.newMobile();
+      const cookie = await clinic.patients.signIn(mobile);
+      await test.model(User).updateOne({ mobile }, { roles: ['admin'] });
+      await test.seed();
+      await clinic.call(cookie, 'get', '/admin/staff').expect(403);
+      const user = await test.model(User).findOne({ mobile });
+      expect(user?.roles).toEqual(['patient']);
+    });
   });
 
   it('counts what each advert brought', async () => {
@@ -315,12 +381,12 @@ describe('Operations, places and administration (e2e)', () => {
     const own = await clinic.addStaff('admin');
     const { body } = await clinic
       .call(own.cookie, 'put', '/admin/staff', {
-        mobile: own.mobile,
-        role: null,
+        email: own.email,
+        role: 'finance',
       })
       .expect(409);
     expect(body.error.code).toBe('own_access');
-    const user = await test.model(User).findOne({ mobile: own.mobile });
+    const user = await test.model(User).findOne({ email: own.email });
     expect(user?.roles).toEqual(['admin']);
   });
 });

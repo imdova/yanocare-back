@@ -14,7 +14,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { SessionGuard } from '../auth/session.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import {
   toLabScanRequestResponse,
@@ -37,7 +37,7 @@ import { RequestReviewService } from './request-review.service.js';
 
 /** The guard runs before the files are read, so strangers cannot upload. */
 @Controller('requests')
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class LabScanRequestsController {
   constructor(
     private readonly requests: LabScanRequestsService,

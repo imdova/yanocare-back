@@ -1,5 +1,9 @@
+import { Types } from 'mongoose';
 import { Area } from '../src/areas/area.schema.js';
-import { User, type UserRole } from '../src/auth/user.schema.js';
+import {
+  StaffAccountsService,
+  type StaffRole,
+} from '../src/auth/staff-accounts.service.js';
 import { Branch } from '../src/providers/branch.schema.js';
 import {
   Provider,
@@ -45,17 +49,40 @@ export class Clinic {
   ) =>
     this.test.http()[method](`/api/v1${path}`).set('Cookie', cookie).send(body);
 
-  async addStaff(role: UserRole, branchIds: string[] = []) {
+  /** A work account that has used its private link. Only places have a mobile. */
+  async addStaff(role: StaffRole, branches: string[] = []) {
     const mobile = this.patients.newMobile();
-    const cookie = await this.patients.signIn(mobile);
-    await this.test
-      .model(User)
-      .updateOne({ mobile }, { roles: [role], branchIds });
-    await this.call(cookie, 'post', '/auth/staff/password', {
-      password: staffPassword,
+    const email = `staff-${mobile.slice(-8)}@example.com`;
+    const isPlace = role === 'provider';
+    const token = await this.test.app
+      .get(StaffAccountsService, { strict: false })
+      .save({
+        email,
+        role,
+        branchIds: branches.map((id) => new Types.ObjectId(id)),
+        ...(isPlace && { mobile }),
+      });
+    if (isPlace) await this.sendInviteCode(token).expect(204);
+    const { headers } = await this.acceptInvite(token, {
+      code: isPlace ? this.test.sms.codeFor(mobile) : undefined,
     }).expect(204);
-    return { mobile, cookie };
+    return { email, mobile, cookie: headers['set-cookie'][0] };
   }
+
+  sendInviteCode = (token: string) =>
+    this.test.http().post('/api/v1/auth/staff/invite/code').send({ token });
+
+  acceptInvite = (token: string, changes: object = {}) =>
+    this.test
+      .http()
+      .post('/api/v1/auth/staff/invite/accept')
+      .send({ token, password: staffPassword, ...changes });
+
+  workSignIn = (email: string, password = staffPassword) =>
+    this.test
+      .http()
+      .post('/api/v1/auth/staff/sign-in')
+      .send({ email, password });
 
   async addBranch(type: ProviderType, verified = true) {
     const area = await this.test

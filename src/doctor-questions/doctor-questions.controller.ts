@@ -13,6 +13,7 @@ import { ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
@@ -54,7 +55,7 @@ export class DoctorAnswersController {
 }
 
 @Controller('doctor-questions')
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class DoctorQuestionsController {
   constructor(private readonly questions: DoctorQuestionsService) {}
 
