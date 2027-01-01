@@ -23,6 +23,7 @@ import { PricesModule } from './prices/prices.module.js';
 import { RemindersModule } from './reminders/reminders.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { ServiceInterestsModule } from './service-interests/service-interests.module.js';
+import { StaffHomeModule } from './staff-home/staff-home.module.js';
 import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
 
 @Module({
@@ -51,6 +52,7 @@ import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
     WrittenQuotesModule,
     DoctorQuestionsModule,
     RemindersModule,
+    StaffHomeModule,
   ],
 })
 export class AppModule {}
