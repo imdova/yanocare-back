@@ -14,7 +14,10 @@ import { RateLimitModule } from './infrastructure/rate-limit/rate-limit.module.j
 import { LabScanRequestsModule } from './lab-scan-requests/lab-scan-requests.module.js';
 import { OffersModule } from './offers/offers.module.js';
 import { OperationsModule } from './operations/operations.module.js';
+import { AccountModule } from './account/account.module.js';
+import { PlacesModule } from './places/places.module.js';
 import { PricesModule } from './prices/prices.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { ServiceInterestsModule } from './service-interests/service-interests.module.js';
 
 @Module({
@@ -35,6 +38,9 @@ import { ServiceInterestsModule } from './service-interests/service-interests.mo
     AdministrationModule,
     EnquiriesModule,
     PricesModule,
+    PlacesModule,
+    ReportsModule,
+    AccountModule,
   ],
 })
 export class AppModule {}

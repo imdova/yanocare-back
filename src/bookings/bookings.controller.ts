@@ -18,9 +18,11 @@ import {
   bookingCodeSchema,
   bookingFeedbackSchema,
   rescheduleSchema,
+  reviewSchema,
   slotSchema,
   type BookingFeedback,
   type Reschedule,
+  type Review,
   type Slot,
 } from './bookings.schemas.js';
 import { BookingsService } from './bookings.service.js';
@@ -81,5 +83,16 @@ export class BookingsController {
     @Body({ schema: bookingFeedbackSchema }) feedback: BookingFeedback,
   ): Promise<void> {
     return this.bookings.giveFeedback(user._id, code, feedback);
+  }
+
+  @Post('bookings/:code/review')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Rate a completed visit, once' })
+  review(
+    @CurrentUser() user: UserDocument,
+    @Param('code', { schema: bookingCodeSchema }) code: string,
+    @Body({ schema: reviewSchema }) review: Review,
+  ): Promise<void> {
+    return this.bookings.review(user._id, code, review);
   }
 }

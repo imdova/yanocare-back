@@ -17,5 +17,6 @@ import { Enquiry, EnquirySchema } from './enquiry.schema.js';
   ],
   controllers: [EnquiriesController, StaffEnquiriesController],
   providers: [EnquiriesService],
+  exports: [EnquiriesService],
 })
 export class EnquiriesModule {}

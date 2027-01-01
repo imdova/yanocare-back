@@ -30,4 +30,10 @@ export const bookingFeedbackSchema = z
       path: ['priceMatched'],
     },
   );
+export const reviewSchema = z.strictObject({
+  rating: z.int().min(1).max(5),
+  comment: z.string().trim().max(500).default(''),
+});
+export type Review = z.infer<typeof reviewSchema>;
+
 export type BookingFeedback = z.infer<typeof bookingFeedbackSchema>;

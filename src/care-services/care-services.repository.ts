@@ -25,6 +25,31 @@ export class CareServicesRepository {
     return this.services.findOne({ slug }).exec();
   }
 
+  listAreaStates(): Promise<AreaServiceState[]> {
+    return this.areaStates.find().lean().exec();
+  }
+
+  async setDefaultState(slug: string, state: ServiceState): Promise<void> {
+    await this.services.updateOne({ slug }, { defaultState: state });
+  }
+
+  /** `null` goes back to the default state. */
+  async setAreaState(
+    serviceId: Types.ObjectId,
+    areaId: Types.ObjectId,
+    state: ServiceState | null,
+  ): Promise<void> {
+    if (state === null) {
+      await this.areaStates.deleteOne({ serviceId, areaId });
+      return;
+    }
+    await this.areaStates.updateOne(
+      { serviceId, areaId },
+      { state },
+      { upsert: true, runValidators: true },
+    );
+  }
+
   /** The states set for one area, keyed by service id. */
   async statesInArea(
     areaId: Types.ObjectId,

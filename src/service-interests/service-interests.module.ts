@@ -20,5 +20,6 @@ import { ServiceInterestsService } from './service-interests.service.js';
   ],
   controllers: [ServiceInterestsController],
   providers: [ServiceInterestsService, ServiceInterestsRepository],
+  exports: [ServiceInterestsRepository],
 })
 export class ServiceInterestsModule {}

@@ -1,0 +1,147 @@
+import { Booking } from '../src/bookings/booking.schema.js';
+import { cairoDate } from '../src/shared/cairo-date.js';
+import { Clinic, labSlot, scanSlot } from './clinic.js';
+import { startTestApp, type TestApp } from './test-app.js';
+
+describe('Commission, disputes and reports (e2e)', () => {
+  let test: TestApp;
+  let clinic: Clinic;
+  let finance: string;
+  let labProvider: string;
+  const month = cairoDate(new Date()).slice(0, 7);
+
+  const get = async (path: string, cookie = finance) =>
+    (await clinic.call(cookie, 'get', path).expect(200)).body;
+  const lineOf = async (code: string) =>
+    (await get(`/finance/statements?month=${month}`))
+      .flatMap(({ lines }: { lines: { code: string }[] }) => lines)
+      .find((line: { code: string }) => line.code === code);
+  const setRate = (rate: number) =>
+    clinic
+      .call(finance, 'put', `/finance/contracts/${labProvider}`, { rate })
+      .expect(204);
+
+  /** Both visits confirmed, and their day has come. */
+  async function visitDay() {
+    const booking = await clinic.newBooking();
+    await clinic.confirm(booking.a, labSlot).expect(204);
+    await clinic.confirm(booking.b, scanSlot).expect(204);
+    await test
+      .model(Booking)
+      .updateMany(
+        { code: { $in: [booking.a, booking.b] } },
+        { 'visit.slotAt': new Date(Date.now() - 1000) },
+      );
+    const finish = (outcome: string, code = booking.a) =>
+      clinic
+        .call(clinic.staff, 'post', `/staff/bookings/${code}/${outcome}`)
+        .expect(204);
+    const say = (action: string, body: object) =>
+      clinic.call(
+        booking.cookie,
+        'post',
+        `/bookings/${booking.a}/${action}`,
+        body,
+      );
+    return { ...booking, finish, say };
+  }
+
+  beforeAll(async () => {
+    test = await startTestApp('money');
+    clinic = await Clinic.open(test);
+    finance = (await clinic.addStaff('finance')).cookie;
+    const branches = await clinic.call(
+      (await clinic.addStaff('admin')).cookie,
+      'get',
+      '/admin/branches',
+    );
+    labProvider = branches.body.find(
+      ({ id }: { id: string }) => id === clinic.lab,
+    ).providerId;
+  });
+  afterAll(() => test.close());
+
+  it('charges completed visits only, at the rate when accepted', async () => {
+    const early = await visitDay();
+    await early.finish('complete');
+    // 200 + 650 pounds, and no contract yet.
+    expect(await lineOf(early.a)).toMatchObject({
+      baseAmount: 85_000,
+      amount: null,
+    });
+    await setRate(1000);
+    expect((await lineOf(early.a)).amount).toBe(8_500);
+
+    const accepted = await visitDay();
+    await setRate(2000);
+    await accepted.finish('complete');
+    expect(await lineOf(accepted.a)).toMatchObject({
+      rate: 1000,
+      amount: 8_500,
+      status: 'due',
+    });
+
+    const absent = await visitDay();
+    await absent.finish('no-show');
+    expect(await lineOf(absent.a)).toBeUndefined();
+  });
+
+  it('pauses a line while the price is disputed', async () => {
+    const visit = await visitDay();
+    await visit.say('feedback', { visited: true, priceMatched: false });
+    await visit.finish('complete');
+    expect((await lineOf(visit.a)).status).toBe('paused');
+    const disputes = await get('/finance/disputes');
+    const dispute = disputes.find((d: { code: string }) => d.code === visit.a);
+    expect(dispute).toMatchObject({ reason: 'price', agreedAmount: 85_000 });
+    const resolve = () =>
+      clinic.call(finance, 'post', `/finance/disputes/${dispute.id}/resolve`, {
+        paidAmount: 100_000,
+        note: 'المعمل أكد المبلغ',
+      });
+    await resolve().expect(204);
+    await resolve().expect(409);
+    expect(await lineOf(visit.a)).toMatchObject({
+      status: 'due',
+      baseAmount: 100_000,
+    });
+  });
+
+  it('opens a dispute when the place says nobody came', async () => {
+    const visit = await visitDay();
+    await visit.finish('no-show');
+    await visit
+      .say('feedback', { visited: true, priceMatched: true })
+      .expect(204);
+    const disputes = await get('/finance/disputes');
+    expect(
+      disputes.find((d: { code: string }) => d.code === visit.a).reason,
+    ).toBe('visited');
+  });
+
+  it('takes one review, for a completed visit only', async () => {
+    const visit = await visitDay();
+    const review = { rating: 4, comment: 'استقبال سريع' };
+    await visit.say('review', review).expect(409);
+    await visit.finish('complete');
+    await visit.say('review', { rating: 6 }).expect(400);
+    await visit.say('review', review).expect(204);
+    await visit.say('review', review).expect(409);
+  });
+
+  it('reports how far requests went', async () => {
+    const report = await get('/reports?days=7');
+    expect(report.total.requests).toBeGreaterThanOrEqual(6);
+    expect(report.total.covered).toBe(report.total.requests);
+    expect(report.areas[0].area.en).toBe('Maadi');
+    expect(report.total.priceMatched).toBeLessThan(report.total.priceAnswers);
+  });
+
+  it('keeps money away from operations and patients', async () => {
+    for (const cookie of [clinic.staff, await clinic.patients.signIn()]) {
+      await clinic
+        .call(cookie, 'get', `/finance/statements?month=${month}`)
+        .expect(403);
+    }
+  });
+});

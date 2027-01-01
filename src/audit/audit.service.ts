@@ -3,11 +3,30 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { AuditLog, type AuditAction } from './audit-log.schema.js';
 
+export type AuditEntry = Pick<
+  AuditLog,
+  'actorUserId' | 'action' | 'entity' | 'at'
+>;
+
 @Injectable()
 export class AuditService {
   constructor(
     @InjectModel(AuditLog.name) private readonly logs: Model<AuditLog>,
   ) {}
+
+  /** The latest entries, or the latest about one record. */
+  async list(entity?: string): Promise<AuditEntry[]> {
+    const rows = await this.logs
+      .find(entity ? { entity } : {})
+      .sort({ at: -1 })
+      .limit(200);
+    return rows.map(({ actorUserId, action, entity, at }) => ({
+      actorUserId,
+      action,
+      entity,
+      at,
+    }));
+  }
 
   async record(
     actorUserId: Types.ObjectId,

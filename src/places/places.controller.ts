@@ -1,10 +1,17 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { AreasService, type AreaResponse } from '../areas/areas.service.js';
+import {
+  BookingsRepository,
+  type PlaceRating,
+} from '../bookings/bookings.repository.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
-import { toBranchResponse, type BranchResponse } from './branch.response.js';
-import { ProvidersService } from './providers.service.js';
+import {
+  toBranchResponse,
+  type BranchResponse,
+} from '../providers/branch.response.js';
+import { ProvidersService } from '../providers/providers.service.js';
 
 /** What a visitor may see. The phone number comes with a confirmed booking. */
 export interface PlaceResponse extends Pick<
@@ -13,6 +20,8 @@ export interface PlaceResponse extends Pick<
 > {
   area: Pick<AreaResponse, 'slug' | 'name'>;
   location: { latitude: number; longitude: number };
+  /** From completed visits only. Empty until there are enough of them. */
+  rating: PlaceRating | null;
 }
 
 /** Labs and scan centres whose licence was checked. */
@@ -21,6 +30,7 @@ export class PlacesController {
   constructor(
     private readonly providers: ProvidersService,
     private readonly areas: AreasService,
+    private readonly bookings: BookingsRepository,
   ) {}
 
   @Get()
@@ -40,9 +50,10 @@ export class PlacesController {
   }
 
   private async find(id?: string): Promise<PlaceResponse[]> {
-    const [found, areas] = await Promise.all([
+    const [found, areas, ratings] = await Promise.all([
       this.providers.listBranches({ verified: true, ...(id && { _id: id }) }),
       this.areas.activeById(),
+      this.bookings.ratings(),
     ]);
     return found.flatMap((item) => {
       const area = areas.get(item.branch.areaId.toString());
@@ -58,6 +69,7 @@ export class PlacesController {
           address,
           area: { slug: area.slug, name: { ar: area.nameAr, en: area.nameEn } },
           location: { latitude, longitude },
+          rating: ratings.get(id) ?? null,
         },
       ];
     });

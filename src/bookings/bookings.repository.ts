@@ -15,6 +15,14 @@ export interface BookingFilter {
   branchIds?: Types.ObjectId[];
 }
 
+/** One bad visit should not decide how a place looks. */
+const minReviews = 5;
+
+export interface PlaceRating {
+  average: number;
+  count: number;
+}
+
 @Injectable()
 export class BookingsRepository {
   constructor(
@@ -34,6 +42,33 @@ export class BookingsRepository {
         ...(branchIds ? { 'visit.branchId': { $in: branchIds } } : {}),
       })
       .exec();
+  }
+
+  /** By branch id. */
+  async ratings(): Promise<Map<string, PlaceRating>> {
+    const rows = await this.bookings.aggregate<
+      PlaceRating & { _id: Types.ObjectId }
+    >([
+      { $match: { review: { $exists: true } } },
+      {
+        $group: {
+          _id: '$visit.branchId',
+          average: { $avg: '$review.rating' },
+          count: { $sum: 1 },
+        },
+      },
+      { $match: { count: { $gte: minReviews } } },
+    ]);
+    return new Map(
+      rows.map(({ _id, average, count }) => [
+        _id.toString(),
+        { average: Math.round(average * 10) / 10, count },
+      ]),
+    );
+  }
+
+  listForUser(userId: Types.ObjectId): Promise<BookingDocument[]> {
+    return this.bookings.find({ userId }).sort({ createdAt: -1 }).exec();
   }
 
   listForBranches(

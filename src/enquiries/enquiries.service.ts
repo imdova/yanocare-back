@@ -79,6 +79,10 @@ export class EnquiriesService {
     }));
   }
 
+  async forget(mobile: string): Promise<void> {
+    await this.enquiries.deleteMany({ mobile });
+  }
+
   async markAnswered(id: string, staffId: Types.ObjectId): Promise<void> {
     const row = await this.enquiries.findById(id);
     if (!row) throw new ApiException('not_found');

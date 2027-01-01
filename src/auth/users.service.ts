@@ -28,6 +28,14 @@ export class UsersService {
     return users.map(({ mobile }) => mobile);
   }
 
+  /** Frees the number and signs nobody in. Old requests keep an empty owner. */
+  async forget(userId: Types.ObjectId): Promise<void> {
+    await this.users.updateOne(
+      { _id: userId },
+      { mobile: `deleted:${userId.toString()}`, active: false },
+    );
+  }
+
   listStaff(): Promise<UserDocument[]> {
     return this.users
       .find({ roles: { $ne: 'patient' } })

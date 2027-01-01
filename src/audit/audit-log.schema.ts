@@ -7,6 +7,11 @@ export const auditActions = [
   'password_reset',
   'branch_changed',
   'prices_changed',
+  'contract_changed',
+  'service_changed',
+  'area_changed',
+  'catalogue_changed',
+  'account_deleted',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

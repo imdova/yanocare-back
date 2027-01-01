@@ -21,6 +21,10 @@ export class Consent {
 
   @Prop({ type: Date, required: true })
   givenAt: Date;
+
+  /** True when this row takes an earlier consent back. */
+  @Prop({ type: Boolean, required: true, default: false })
+  withdrawn: boolean;
 }
 
 export const ConsentSchema = SchemaFactory.createForClass(Consent);

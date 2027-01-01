@@ -19,6 +19,14 @@ export interface CareServiceResponse {
   bookable: boolean;
 }
 
+export interface ServiceSettings {
+  slug: string;
+  name: LocalizedText;
+  engine: ServiceEngine;
+  defaultState: ServiceState;
+  areas: { area: string; state: ServiceState }[];
+}
+
 export interface ServiceInArea {
   service: CareServiceDocument;
   state: ServiceState;
@@ -59,6 +67,43 @@ export class CareServicesService {
     const found = this.inArea(service, states);
     if (!isPublic(found.state)) throw new ApiException('service_not_found');
     return found;
+  }
+
+  /** Every service with its default state and the areas that differ. */
+  async listSettings(): Promise<ServiceSettings[]> {
+    const [services, rows, areas] = await Promise.all([
+      this.services.list(),
+      this.services.listAreaStates(),
+      this.areas.activeById(),
+    ]);
+    return services.map((service) => ({
+      slug: service.slug,
+      name: { ar: service.nameAr, en: service.nameEn },
+      engine: service.engine,
+      defaultState: service.defaultState,
+      areas: rows.flatMap(({ serviceId, areaId, state }) => {
+        const area = areas.get(areaId.toString());
+        return area && serviceId.equals(service._id)
+          ? [{ area: area.slug, state }]
+          : [];
+      }),
+    }));
+  }
+
+  /** Without an area it sets the default. `null` removes an area's own state. */
+  async setState(
+    slug: string,
+    areaSlug: string | undefined,
+    state: ServiceState | null,
+  ): Promise<void> {
+    const service = await this.services.findBySlug(slug);
+    if (!service) throw new ApiException('service_not_found');
+    if (areaSlug) {
+      const area = await this.areas.requireBySlug(areaSlug);
+      await this.services.setAreaState(service._id, area._id, state);
+    } else if (state) {
+      await this.services.setDefaultState(slug, state);
+    }
   }
 
   private async statesFor(
