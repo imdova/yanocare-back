@@ -22,6 +22,7 @@ export type StaffRole = Exclude<UserRole, 'patient'>;
 export interface StaffDetails {
   email: string;
   role: StaffRole;
+  name?: string;
   /** Only people who work at a place have these. */
   mobile?: string;
   branchIds: Types.ObjectId[];
@@ -52,6 +53,7 @@ export class StaffAccountsService {
   async save({
     email,
     role,
+    name,
     mobile,
     branchIds,
     workScreen,
@@ -66,6 +68,7 @@ export class StaffAccountsService {
           branchIds,
           workScreen,
           active: true,
+          ...(name && { name }),
           ...(mobile && { workMobile: mobile }),
         },
         $unset: {

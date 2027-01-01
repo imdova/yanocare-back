@@ -47,6 +47,7 @@ const placeScreens: Record<ProviderType, string> = {
 };
 
 export interface StaffResponse {
+  name: string | null;
   email: string;
   role: string;
   mobile: string | null;
@@ -122,6 +123,7 @@ export class AdministrationController {
   async staff(): Promise<StaffResponse[]> {
     return (await this.accounts.list()).map((user) => ({
       email: user.email!,
+      name: user.name ?? null,
       role: user.roles[0],
       mobile: user.workMobile ?? null,
       mobileConfirmed: Boolean(user.workMobileConfirmedAt),

@@ -21,6 +21,10 @@ export class User {
   @Prop({ type: String, unique: true, sparse: true })
   email?: string;
 
+  /** Work accounts only. What colleagues see beside their work. */
+  @Prop({ type: String })
+  name?: string;
+
   @Prop({ type: [String], required: true, enum: userRoles })
   roles: UserRole[];
 
