@@ -19,6 +19,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:sync": "node --env-file-if-exists=.env dist/seed/main.js",
+    "admin:add": "node --env-file-if-exists=.env dist/administration/make-admin.js",
     "format:check": "prettier --check src test"
   },
   "dependencies": {

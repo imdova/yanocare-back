@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model, Types } from 'mongoose';
+import type { ClientSession, Model, Types } from 'mongoose';
 import { BookingsRepository } from '../bookings/bookings.repository.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { itemKey } from '../lab-scan-requests/item-key.js';
+import type {
+  LabScanRequestDocument,
+  RequestedItem,
+} from '../lab-scan-requests/lab-scan-request.schema.js';
 import { LabScanRequestsService } from '../lab-scan-requests/lab-scan-requests.service.js';
 import {
   RequestWorkflow,
@@ -11,6 +15,7 @@ import {
   type RequestChange,
 } from '../lab-scan-requests/request-workflow.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
+import { PlaceNotifier } from '../notifications/place-notifier.js';
 import { OfferBuilder } from './offer-builder.js';
 import type { SendOffers } from './offers.schemas.js';
 import { Quote, type QuoteDocument } from './quote.schema.js';
@@ -24,6 +29,7 @@ export class OffersService {
     private readonly bookings: BookingsRepository,
     private readonly builder: OfferBuilder,
     private readonly notifier: PatientNotifier,
+    private readonly placeNotifier: PlaceNotifier,
   ) {}
 
   /** The newest offers, while the patient can still choose from them. */
@@ -51,9 +57,7 @@ export class OffersService {
       async (change) => {
         const { request, session } = change;
         requireStatus(request, 'submitted', 'in_review', 'quoted');
-        // Items already booked elsewhere stay booked and are not offered again.
-        const booked = await this.bookings.activeItemKeys(request._id, session);
-        const wanted = request.items.filter((i) => !booked.has(itemKey(i)));
+        const wanted = await this.itemsToOffer(request, session);
         const offers = await Promise.all(
           input.offers.map((offer) =>
             this.builder.build(offer, request, wanted),
@@ -92,29 +96,34 @@ export class OffersService {
     reference: string,
     offerId: string,
   ): Promise<void> {
-    await this.workflow.change({ userId, reference }, async (change) => {
-      const { request, session } = change;
-      const quote = await this.newest(request._id, change);
-      if (quote?.acceptedOfferId?.toString() === offerId) return;
-      requireStatus(request, 'quoted');
-      const offer = quote?.offers.find((o) => o._id.toString() === offerId);
-      // The offers changed after the patient opened the page.
-      if (!quote || !offer) throw new ApiException('request_changed');
-      const firstSlot = Math.min(...offer.visits.map((v) => +v.slotAt));
-      if (Math.min(+quote.expiresAt, firstSlot) <= Date.now()) {
-        throw new ApiException('offers_expired');
-      }
-      quote.acceptedOfferId = offer._id;
-      await quote.save({ session });
-      await this.bookings.createForVisits(
-        request,
-        quote._id,
-        offer.visits,
-        session,
-      );
-      request.offersExpireAt = undefined;
-      await this.workflow.moveTo(change, 'accepted', userId);
-    });
+    const branchIds = await this.workflow.change(
+      { userId, reference },
+      async (change) => {
+        const { request, session } = change;
+        const quote = await this.newest(request._id, change);
+        if (quote?.acceptedOfferId?.toString() === offerId) return [];
+        requireStatus(request, 'quoted');
+        const offer = quote?.offers.find((o) => o._id.toString() === offerId);
+        // The offers changed after the patient opened the page.
+        if (!quote || !offer) throw new ApiException('request_changed');
+        const firstSlot = Math.min(...offer.visits.map((v) => +v.slotAt));
+        if (Math.min(+quote.expiresAt, firstSlot) <= Date.now()) {
+          throw new ApiException('offers_expired');
+        }
+        quote.acceptedOfferId = offer._id;
+        await quote.save({ session });
+        await this.bookings.createForVisits(
+          request,
+          quote._id,
+          offer.visits,
+          session,
+        );
+        request.offersExpireAt = undefined;
+        await this.workflow.moveTo(change, 'accepted', userId);
+        return offer.visits.map(({ branchId }) => branchId);
+      },
+    );
+    await Promise.all(branchIds.map((id) => this.placeNotifier.newRequest(id)));
   }
 
   /** Sends expired offers back to operations for new prices. */
@@ -132,7 +141,16 @@ export class OffersService {
     });
   }
 
-  private newest(
+  /** Items already booked elsewhere stay booked and are not offered again. */
+  async itemsToOffer(
+    request: LabScanRequestDocument,
+    session: ClientSession | null = null,
+  ): Promise<RequestedItem[]> {
+    const booked = await this.bookings.activeItemKeys(request._id, session);
+    return request.items.filter((item) => !booked.has(itemKey(item)));
+  }
+
+  newest(
     requestId: Types.ObjectId,
     change?: RequestChange,
   ): Promise<QuoteDocument | null> {

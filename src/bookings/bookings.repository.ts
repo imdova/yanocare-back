@@ -4,8 +4,16 @@ import type { ClientSession, Model, Types } from 'mongoose';
 import { itemKey } from '../lab-scan-requests/item-key.js';
 import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
 import type { Visit } from '../visits/visit.schema.js';
-import { activeStatuses } from './booking-status.js';
+import { activeStatuses, type BookingStatus } from './booking-status.js';
 import { Booking, type BookingDocument } from './booking.schema.js';
+
+export interface BookingFilter {
+  code: string;
+  /** Only this patient's. */
+  userId?: Types.ObjectId;
+  /** Only these branches'. */
+  branchIds?: Types.ObjectId[];
+}
 
 @Injectable()
 export class BookingsRepository {
@@ -13,11 +21,44 @@ export class BookingsRepository {
     @InjectModel(Booking.name) private readonly bookings: Model<Booking>,
   ) {}
 
-  findByCode(
-    code: string,
-    userId?: Types.ObjectId,
-  ): Promise<BookingDocument | null> {
-    return this.bookings.findOne(userId ? { code, userId } : { code }).exec();
+  /** Someone else's booking, or another branch's, is simply not found. */
+  find({
+    code,
+    userId,
+    branchIds,
+  }: BookingFilter): Promise<BookingDocument | null> {
+    return this.bookings
+      .findOne({
+        code,
+        ...(userId ? { userId } : {}),
+        ...(branchIds ? { 'visit.branchId': { $in: branchIds } } : {}),
+      })
+      .exec();
+  }
+
+  listForBranches(
+    branchIds: Types.ObjectId[],
+    statuses: BookingStatus[],
+    sort: 'askedAt' | 'visit.slotAt' | '-visit.slotAt',
+  ): Promise<BookingDocument[]> {
+    return this.bookings
+      .find({ 'visit.branchId': { $in: branchIds }, status: { $in: statuses } })
+      .sort(sort)
+      .limit(100)
+      .exec();
+  }
+
+  async countForBranches(
+    branchIds: Types.ObjectId[],
+  ): Promise<Map<BookingStatus, number>> {
+    const rows = await this.bookings.aggregate<{
+      _id: BookingStatus;
+      count: number;
+    }>([
+      { $match: { 'visit.branchId': { $in: branchIds } } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+    ]);
+    return new Map(rows.map(({ _id, count }) => [_id, count]));
   }
 
   listForRequest(
@@ -34,7 +75,7 @@ export class BookingsRepository {
   /** Items some place already agreed to do, or is being asked to do. */
   async activeItemKeys(
     requestId: Types.ObjectId,
-    session: ClientSession,
+    session: ClientSession | null,
   ): Promise<Set<string>> {
     const bookings = await this.listForRequest(requestId, session);
     return new Set(
@@ -65,6 +106,7 @@ export class BookingsRepository {
         quoteId,
         visit,
         status: 'awaiting',
+        askedAt: new Date(),
       })),
       { session },
     );

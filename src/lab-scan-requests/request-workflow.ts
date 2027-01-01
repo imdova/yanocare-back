@@ -60,6 +60,7 @@ export class RequestWorkflow {
   ): Promise<void> {
     const from = request.status;
     request.status = to;
+    if (from !== to) request.statusSince = new Date();
     await request.save({ session });
     if (from === to && !reason) return;
     await this.statusEvents.create(

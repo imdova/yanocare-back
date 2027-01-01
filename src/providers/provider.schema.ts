@@ -15,6 +15,10 @@ export class Provider {
 
   @Prop({ type: String, required: true, enum: providerTypes })
   type: ProviderType;
+
+  /** Checked by an administrator before any branch is verified. */
+  @Prop({ type: String, required: true })
+  licenceNumber: string;
 }
 
 export type ProviderDocument = HydratedDocument<Provider>;

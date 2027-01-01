@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Types } from 'mongoose';
+import { Types, type HydratedDocument } from 'mongoose';
 
 /** A prescription photo. The file itself is in private storage. */
 @Schema({ timestamps: true })
@@ -22,4 +22,5 @@ export class Attachment {
   size: number;
 }
 
+export type AttachmentDocument = HydratedDocument<Attachment>;
 export const AttachmentSchema = SchemaFactory.createForClass(Attachment);

@@ -207,6 +207,11 @@ describe('Sign-in, search and requests (e2e)', () => {
       ],
       ['an unknown item', { items: [{ slug: 'nope' }] }, 'item_not_found'],
       ['no health consent', { healthConsent: false }, 'validation_failed'],
+      [
+        'a home visit without an address',
+        { homeCollection: true },
+        'validation_failed',
+      ],
       ['a past day', { preferredDate: '2020-01-01' }, 'validation_failed'],
     ])('refuses %s', async (_, changes, code) => {
       const { body } = await patients.submit(

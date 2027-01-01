@@ -2,8 +2,16 @@ import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import type {
   BodySide,
   LabScanRequestDocument,
+  RequestedItem,
 } from './lab-scan-request.schema.js';
 import type { RequestStatus } from './request-status.js';
+
+export interface ItemResponse {
+  slug: string;
+  kind: string;
+  name: LocalizedText;
+  side: BodySide | null;
+}
 
 export interface LabScanRequestResponse {
   reference: string;
@@ -14,16 +22,20 @@ export interface LabScanRequestResponse {
   attachmentCount: number;
   /** The question waiting for the patient's answer. */
   question: LocalizedText | null;
-  items: {
-    slug: string;
-    kind: string;
-    name: LocalizedText;
-    side: BodySide | null;
-  }[];
+  items: ItemResponse[];
+}
+
+export function toItemResponse(item: RequestedItem): ItemResponse {
+  return {
+    slug: item.slug,
+    kind: item.kind,
+    name: { ar: item.nameAr, en: item.nameEn },
+    side: item.side ?? null,
+  };
 }
 
 /** Offers run out on their own, so nobody has to change the saved status. */
-function shownStatus({
+export function shownStatus({
   status,
   offersExpireAt,
 }: LabScanRequestDocument): RequestStatus {
@@ -46,11 +58,6 @@ export function toLabScanRequestResponse(
     question: open
       ? { ar: open.questionAr, en: open.questionEn ?? open.questionAr }
       : null,
-    items: request.items.map((item) => ({
-      slug: item.slug,
-      kind: item.kind,
-      name: { ar: item.nameAr, en: item.nameEn },
-      side: item.side ?? null,
-    })),
+    items: request.items.map(toItemResponse),
   };
 }

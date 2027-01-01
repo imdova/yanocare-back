@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Types } from 'mongoose';
+import type { UserDocument } from '../auth/user.schema.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { LabScanRequestsService } from '../lab-scan-requests/lab-scan-requests.service.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
@@ -8,11 +9,21 @@ import {
   type RequestChange,
 } from '../lab-scan-requests/request-workflow.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
-import { cairoDate } from '../shared/cairo-date.js';
+import { PlaceNotifier } from '../notifications/place-notifier.js';
+import { cairoDate, isBookableDate } from '../shared/cairo-date.js';
 import { requestStatusFrom, type BookingStatus } from './booking-status.js';
 import type { BookingDocument } from './booking.schema.js';
-import { BookingsRepository } from './bookings.repository.js';
+import {
+  BookingsRepository,
+  type BookingFilter,
+} from './bookings.repository.js';
 import type { BookingFeedback } from './bookings.schemas.js';
+
+/** One visit, and the staff member changing it. */
+export interface StaffAction {
+  actor: UserDocument;
+  code: string;
+}
 
 @Injectable()
 export class BookingsService {
@@ -20,7 +31,8 @@ export class BookingsService {
     private readonly bookings: BookingsRepository,
     private readonly requests: LabScanRequestsService,
     private readonly workflow: RequestWorkflow,
-    private readonly notifier: PatientNotifier,
+    private readonly patientNotifier: PatientNotifier,
+    private readonly placeNotifier: PlaceNotifier,
   ) {}
 
   async list(
@@ -68,7 +80,32 @@ export class BookingsService {
       requireBooking(booking, 'awaiting', 'confirmed');
       booking.status = 'awaiting';
       booking.requestedDate = date;
+      booking.proposedSlotAt = undefined;
+      booking.askedAt = new Date();
       return { reason: `${code}: patient asked for a new day` };
+    });
+    await this.tellPlace(code);
+  }
+
+  /** The place already agreed to the time it offered, so this confirms it. */
+  async acceptTime(
+    userId: Types.ObjectId,
+    code: string,
+    slotAt: Date,
+  ): Promise<void> {
+    await this.change({ code, userId }, userId, (booking) => {
+      if (
+        booking.status === 'confirmed' &&
+        isSame(booking.visit.slotAt, slotAt)
+      ) {
+        return {};
+      }
+      requireBooking(booking, 'awaiting');
+      if (!isSame(booking.proposedSlotAt, slotAt) || +slotAt <= Date.now()) {
+        throw new ApiException('request_changed');
+      }
+      confirmAt(booking, slotAt);
+      return { reason: `${code}: patient accepted the new time` };
     });
   }
 
@@ -85,65 +122,93 @@ export class BookingsService {
   }
 
   /** The place agreed to the items, the price and this time. */
-  async confirm(
-    actorUserId: Types.ObjectId,
-    code: string,
-    slotAt: Date,
-  ): Promise<void> {
-    const change = await this.change({ code }, actorUserId, (booking) => {
+  async confirm({ actor, code }: StaffAction, slotAt: Date): Promise<void> {
+    const change = await this.changeAsStaff(actor, code, (booking) => {
       requireBooking(booking, 'awaiting');
       const agreed = booking.requestedDate
         ? cairoDate(slotAt) === booking.requestedDate
-        : +slotAt === +booking.visit.slotAt;
+        : isSame(booking.visit.slotAt, slotAt);
       if (!agreed || +slotAt <= Date.now()) {
         throw new ApiException('slot_invalid');
       }
-      booking.visit.slotAt = slotAt;
-      booking.requestedDate = undefined;
-      booking.status = 'confirmed';
+      confirmAt(booking, slotAt);
       return { reason: `${code} confirmed` };
     });
     if (change.request.status === 'confirmed') {
-      await this.notifier.notify(change.request, 'confirmed');
+      await this.patientNotifier.notify(change.request, 'confirmed');
     }
   }
 
+  /** Same items and price at another time. The patient decides. */
+  async propose({ actor, code }: StaffAction, slotAt: Date): Promise<void> {
+    if (!isBookableDate(cairoDate(slotAt)) || +slotAt <= Date.now()) {
+      throw new ApiException('slot_invalid');
+    }
+    const { request } = await this.changeAsStaff(actor, code, (booking) => {
+      requireBooking(booking, 'awaiting');
+      booking.proposedSlotAt = slotAt;
+      return { reason: `${code}: another time offered` };
+    });
+    await this.patientNotifier.notify(request, 'new_time');
+  }
+
   /** The request goes back to operations. Other places keep their visits. */
-  async decline(
-    actorUserId: Types.ObjectId,
-    code: string,
-    reason: string,
-  ): Promise<void> {
-    const { request } = await this.change({ code }, actorUserId, (booking) => {
+  async decline({ actor, code }: StaffAction, reason: string): Promise<void> {
+    const { request } = await this.changeAsStaff(actor, code, (booking) => {
       requireBooking(booking, 'awaiting', 'confirmed');
       booking.status = 'declined';
-      return { reason: `${code} declined: ${reason}`, backToOperations: true };
+      booking.proposedSlotAt = undefined;
+      return {
+        reason: `${code} declined: ${reason}`,
+        backToOperations: true,
+      };
     });
-    await this.notifier.notify(request, 'declined');
+    await this.patientNotifier.notify(request, 'declined');
+  }
+
+  async arrive({ actor, code }: StaffAction): Promise<void> {
+    await this.changeAsStaff(actor, code, (booking) => {
+      requireVisitDay(booking);
+      booking.arrivedAt ??= new Date();
+      return { reason: `${code} arrived` };
+    });
   }
 
   async finish(
-    actorUserId: Types.ObjectId,
-    code: string,
+    { actor, code }: StaffAction,
     outcome: 'completed' | 'no_show',
   ): Promise<void> {
-    await this.change({ code }, actorUserId, (booking) => {
-      requireBooking(booking, 'confirmed');
-      if (cairoDate(booking.visit.slotAt) > cairoDate(new Date())) {
-        throw new ApiException('request_changed');
-      }
+    await this.changeAsStaff(actor, code, (booking) => {
+      requireVisitDay(booking);
       booking.status = outcome;
       return { reason: `${code} ${outcome}` };
     });
   }
 
+  /** Operations may act for any place. A place acts for its own branches. */
+  private changeAsStaff(
+    actor: UserDocument,
+    code: string,
+    work: (booking: BookingDocument) => VisitChange,
+  ): Promise<RequestChange> {
+    const branchIds = actor.roles.includes('provider')
+      ? actor.branchIds
+      : undefined;
+    return this.change({ code, branchIds }, actor._id, work);
+  }
+
+  private async tellPlace(code: string): Promise<void> {
+    const booking = await this.bookings.find({ code });
+    if (booking) await this.placeNotifier.newRequest(booking.visit.branchId);
+  }
+
   /** Changes one visit, then brings the request's own status in line with it. */
   private async change(
-    filter: { code: string; userId?: Types.ObjectId },
+    filter: BookingFilter,
     actorUserId: Types.ObjectId,
     work: (booking: BookingDocument) => VisitChange,
   ): Promise<RequestChange> {
-    const found = await this.bookings.findByCode(filter.code, filter.userId);
+    const found = await this.bookings.find(filter);
     if (!found) throw new ApiException('booking_not_found');
     return this.workflow.change({ _id: found.requestId }, async (change) => {
       const { request, session } = change;
@@ -189,6 +254,25 @@ function requireBooking(
 ): void {
   if (!allowed.includes(booking.status)) {
     throw new ApiException('request_changed');
+  }
+}
+
+function isSame(a: Date | undefined, b: Date): boolean {
+  return a?.getTime() === b.getTime();
+}
+
+function confirmAt(booking: BookingDocument, slotAt: Date): void {
+  booking.visit.slotAt = slotAt;
+  booking.requestedDate = undefined;
+  booking.proposedSlotAt = undefined;
+  booking.status = 'confirmed';
+}
+
+/** Reception can act on a confirmed visit from its day onwards. */
+function requireVisitDay(booking: BookingDocument): void {
+  requireBooking(booking, 'confirmed');
+  if (cairoDate(booking.visit.slotAt) > cairoDate(new Date())) {
+    throw new ApiException('too_early');
   }
 }
 

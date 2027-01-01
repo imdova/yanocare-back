@@ -1,0 +1,244 @@
+import { AuditLog } from '../src/audit/audit-log.schema.js';
+import { User } from '../src/auth/user.schema.js';
+import { Booking } from '../src/bookings/booking.schema.js';
+import { Clinic, inDays, labSlot, scanSlot } from './clinic.js';
+import { photo } from './patient.js';
+import { startTestApp, type TestApp } from './test-app.js';
+
+describe('Operations, places and administration (e2e)', () => {
+  let test: TestApp;
+  let clinic: Clinic;
+  let labStaff: { mobile: string; cookie: string };
+  let admin: string;
+
+  beforeAll(async () => {
+    test = await startTestApp('staff');
+    clinic = await Clinic.open(test);
+    labStaff = await clinic.addStaff('provider', [clinic.lab]);
+    admin = (await clinic.addStaff('admin')).cookie;
+  });
+  afterAll(() => test.close());
+
+  const tab = async (name: string) =>
+    (
+      await clinic
+        .call(labStaff.cookie, 'get', `/staff/bookings?tab=${name}`)
+        .expect(200)
+    ).body;
+
+  it('moves a request between the groups as it goes on', async () => {
+    const { reference, cookie } = await clinic.newRequest();
+    const group = async (name: string) => {
+      const { body } = await clinic
+        .call(clinic.staff, 'get', `/ops/requests?group=${name}`)
+        .expect(200);
+      return body.requests.some(
+        (row: { reference: string }) => row.reference === reference,
+      );
+    };
+    expect(await group('ours')).toBe(true);
+    await clinic
+      .call(
+        clinic.staff,
+        'post',
+        `/ops/requests/${reference}/offers`,
+        clinic.offers(),
+      )
+      .expect(201);
+    expect(await group('ours')).toBe(false);
+    expect(await group('patient')).toBe(true);
+    await clinic.call(cookie, 'get', '/ops/requests').expect(403);
+    await clinic.call(labStaff.cookie, 'get', '/ops/requests').expect(403);
+  });
+
+  it('opens a prescription for operations only, and logs every view', async () => {
+    const { reference, cookie } = await clinic.newRequest({ items: [] }, [
+      photo,
+    ]);
+    const { body } = await clinic
+      .call(clinic.staff, 'get', `/ops/requests/${reference}`)
+      .expect(200);
+    expect(body.patient.name).toBe('مريض تجريبي');
+    const { id } = body.attachments[0];
+    const path = `/ops/attachments/${id}`;
+    const opened = await clinic.call(clinic.staff, 'get', path).expect(200);
+    expect(opened.headers['content-type']).toBe('image/jpeg');
+    expect(opened.headers['cache-control']).toBe('no-store');
+    expect(opened.body).toEqual(photo);
+    for (const stranger of [cookie, labStaff.cookie]) {
+      await clinic.call(stranger, 'get', path).expect(403);
+    }
+    expect(
+      await test
+        .model(AuditLog)
+        .countDocuments({ action: 'prescription_viewed', entity: id }),
+    ).toBe(1);
+  });
+
+  it('lets a prescription be read, item by item, before the offers', async () => {
+    const { reference } = await clinic.newRequest({ items: [] }, [photo]);
+    const path = `/ops/requests/${reference}`;
+    const empty = await clinic
+      .call(clinic.staff, 'post', `${path}/offers`, clinic.offers())
+      .expect(400);
+    expect(empty.body.error.code).toBe('offer_items_mismatch');
+    await clinic
+      .call(clinic.staff, 'put', `${path}/items`, {
+        items: [
+          { slug: 'cbc' },
+          { slug: 'vitamin-d' },
+          { slug: 'knee-mri', side: 'right' },
+        ],
+      })
+      .expect(204);
+    await clinic
+      .call(clinic.staff, 'post', `${path}/offers`, clinic.offers())
+      .expect(201);
+  });
+
+  it('shows a lab its own visits, without the name until it confirms', async () => {
+    const { a, b } = await clinic.newBooking();
+    expect(test.sms.last.get(labStaff.mobile)).toContain('/lab');
+    const find = (list: { bookings: { code: string }[] }, code: string) =>
+      list.bookings.find((booking) => booking.code === code);
+    const fresh = await tab('new');
+    expect(find(fresh, a)).toMatchObject({ patientName: null, total: 85_000 });
+    expect(find(fresh, b)).toBeUndefined();
+
+    const answer = (code: string, slotAt: string) =>
+      clinic.call(labStaff.cookie, 'post', `/staff/bookings/${code}/confirm`, {
+        slotAt,
+      });
+    await answer(b, scanSlot).expect(404);
+    await answer(a, labSlot).expect(204);
+    expect(find(await tab('confirmed'), a)).toMatchObject({
+      patientName: 'مريض تجريبي',
+    });
+  });
+
+  it('gives the home address only to the lab that confirmed a home visit', async () => {
+    const homeAddress = 'شارع 9، عمارة 5، شقة 2';
+    const { reference, cookie, mobile } = await clinic.newRequest({
+      homeCollection: true,
+      homeAddress,
+      items: [{ slug: 'cbc' }],
+    });
+    const visit = clinic.labVisit({
+      lines: [{ slug: 'cbc', price: 20_000 }],
+      homeCollectionFee: 5_000,
+    });
+    const path = `/requests/${reference}/offers`;
+    const sent = await clinic
+      .call(clinic.staff, 'post', `/ops${path}`, clinic.offers([visit]))
+      .expect(201);
+    await clinic
+      .call(cookie, 'post', `${path}/${sent.body.offers[0].id}/accept`)
+      .expect(204);
+    expect(JSON.stringify(await tab('new'))).not.toContain(homeAddress);
+    const code = `${reference.replace('YC-', '')}-A`;
+    await clinic.confirm(code, labSlot).expect(204);
+    const { bookings } = await tab('confirmed');
+    expect(
+      bookings.find((b: { code: string }) => b.code === code).homeVisit,
+    ).toEqual({ address: homeAddress, mobile });
+  });
+
+  it('lets the patient accept another time that the lab offers', async () => {
+    const { a, cookie, mobile, path } = await clinic.newBooking();
+    const other = inDays(4);
+    await clinic
+      .call(labStaff.cookie, 'post', `/staff/bookings/${a}/propose`, {
+        slotAt: other,
+      })
+      .expect(204);
+    expect(test.sms.last.get(mobile)).toContain('ميعاد تاني');
+    const accept = (slotAt: string) =>
+      clinic.call(cookie, 'post', `/bookings/${a}/accept-time`, { slotAt });
+    await accept(inDays(5)).expect(409);
+    await accept(other).expect(204);
+    await accept(other).expect(204);
+    const { body } = await clinic.call(cookie, 'get', `${path}/bookings`);
+    expect(body[0]).toMatchObject({
+      status: 'confirmed',
+      slotAt: other,
+      proposedSlotAt: null,
+    });
+  });
+
+  it('marks arrival and completion from the day of the visit', async () => {
+    const { a } = await clinic.newBooking();
+    await clinic.confirm(a, labSlot).expect(204);
+    const act = (action: string) =>
+      clinic.call(labStaff.cookie, 'post', `/staff/bookings/${a}/${action}`);
+    const early = await act('arrive').expect(409);
+    expect(early.body.error.code).toBe('too_early');
+    await test
+      .model(Booking)
+      .updateOne({ code: a }, { 'visit.slotAt': new Date() });
+    await act('arrive').expect(204);
+    await act('complete').expect(204);
+    await act('no-show').expect(409);
+    expect((await tab('done')).counts.done).toBe(1);
+  });
+
+  it('adds a place that stays closed until its licence is checked', async () => {
+    const text = (ar: string, en: string) => ({ ar, en });
+    await clinic
+      .call(admin, 'post', '/admin/branches', {
+        provider: {
+          type: 'lab',
+          name: text('معمل جديد', 'New lab'),
+          licenceNumber: '456',
+        },
+        branch: {
+          name: text('شبرا', 'Shubra'),
+          area: 'shubra',
+          address: text('شارع شبرا', 'Shubra Street'),
+          phone: '0221111111',
+          latitude: 30.1,
+          longitude: 31.24,
+        },
+      })
+      .expect(204);
+    const offered = async () => {
+      const { body } = await clinic.call(clinic.staff, 'get', '/ops/branches');
+      return body.some((b: { licenceNumber: string }) => {
+        return b.licenceNumber === '456';
+      });
+    };
+    expect(await offered()).toBe(false);
+    const { body } = await clinic.call(admin, 'get', '/admin/branches');
+    await clinic
+      .call(admin, 'put', `/admin/branches/${body[0].id}/verified`, {
+        verified: true,
+      })
+      .expect(204);
+    expect(await offered()).toBe(true);
+    await clinic.call(clinic.staff, 'get', '/admin/branches').expect(403);
+  });
+
+  it('gives access and takes it back at once', async () => {
+    const mobile = clinic.patients.newMobile();
+    const cookie = await clinic.patients.signIn(mobile);
+    const set = (role: string | null, branchIds: string[] = []) =>
+      clinic.call(admin, 'put', '/admin/staff', { mobile, role, branchIds });
+    await set('provider').expect(400);
+    await set('provider', [clinic.lab]).expect(204);
+    await clinic.call(cookie, 'get', '/staff/bookings').expect(200);
+    await set(null).expect(204);
+    await clinic.call(cookie, 'get', '/staff/bookings').expect(403);
+  });
+
+  it('stops an administrator from removing their own access', async () => {
+    const own = await clinic.addStaff('admin');
+    const { body } = await clinic
+      .call(own.cookie, 'put', '/admin/staff', {
+        mobile: own.mobile,
+        role: null,
+      })
+      .expect(409);
+    expect(body.error.code).toBe('own_access');
+    const user = await test.model(User).findOne({ mobile: own.mobile });
+    expect(user?.roles).toEqual(['admin']);
+  });
+});

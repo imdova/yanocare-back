@@ -44,6 +44,17 @@ export class Booking {
   @Prop({ type: String })
   requestedDate?: string;
 
+  /** Another time the place offered. It waits for the patient's yes. */
+  @Prop({ type: Date })
+  proposedSlotAt?: Date;
+
+  /** Since when the place has owed an answer. */
+  @Prop({ type: Date, required: true })
+  askedAt: Date;
+
+  @Prop({ type: Date })
+  arrivedAt?: Date;
+
   @Prop({ type: VisitFeedbackSchema })
   feedback?: VisitFeedback;
 }
