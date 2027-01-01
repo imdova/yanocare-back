@@ -1,6 +1,22 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types, type HydratedDocument } from 'mongoose';
 
+/** When patients can come, by the clock in Cairo. */
+@Schema({ _id: false })
+export class OpeningHours {
+  /** HH:MM */
+  @Prop({ type: String, required: true })
+  opensAt: string;
+
+  @Prop({ type: String, required: true })
+  closesAt: string;
+
+  /** 0 is Sunday. */
+  @Prop({ type: [Number], required: true })
+  closedDays: number[];
+}
+const OpeningHoursSchema = SchemaFactory.createForClass(OpeningHours);
+
 @Schema({ timestamps: true })
 export class Branch {
   @Prop({ type: Types.ObjectId, required: true, ref: 'Provider', index: true })
@@ -29,6 +45,14 @@ export class Branch {
 
   @Prop({ type: String, required: true })
   phone: string;
+
+  /** Needed before its price list can make offers by itself. */
+  @Prop({ type: OpeningHoursSchema })
+  hours?: OpeningHours;
+
+  /** Whole piastres. Empty means the lab does not visit homes. */
+  @Prop({ type: Number, min: 0, validate: Number.isInteger })
+  homeCollectionFee?: number;
 
   /** Set by an administrator after checking the licence. Needed before any offer. */
   @Prop({ type: Boolean, required: true, default: false })

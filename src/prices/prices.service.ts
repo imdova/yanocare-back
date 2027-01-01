@@ -1,0 +1,230 @@
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Types, type Connection, type Model } from 'mongoose';
+import { AuditService } from '../audit/audit.service.js';
+import { CatalogueService } from '../catalogue/catalogue.service.js';
+import { ApiException } from '../infrastructure/http/api-error.js';
+import type { LocalizedText } from '../infrastructure/http/localized-text.js';
+import {
+  ProvidersService,
+  type BranchOfProvider,
+} from '../providers/providers.service.js';
+import {
+  BranchPrice,
+  type BranchPriceDocument,
+} from './branch-price.schema.js';
+import {
+  readPriceSheet,
+  writePriceSheet,
+  type RowProblem,
+  type SheetPrice,
+} from './price-sheet.js';
+
+const day = 24 * 60 * 60 * 1000;
+/** Older prices must be checked again before a patient sees them. */
+export const freshDays = 30;
+const kindOfProvider = { lab: 'test', scan_centre: 'scan' } as const;
+
+export interface PriceChange {
+  slug: string;
+  name: LocalizedText;
+  /** Whole piastres. `null` means not offered. */
+  from: number | null;
+  to: number | null;
+}
+
+export interface PriceFileResult {
+  changes: PriceChange[];
+  unchanged: number;
+  problems: { row: number; slug: string; problem: RowProblem }[];
+}
+
+export interface PriceRange {
+  places: number;
+  from: number;
+  to: number;
+}
+
+@Injectable()
+export class PricesService {
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel(BranchPrice.name)
+    private readonly prices: Model<BranchPrice>,
+    private readonly providers: ProvidersService,
+    private readonly catalogue: CatalogueService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** How many prices each branch has today, and when the oldest was checked. */
+  async summaries(): Promise<Map<string, { count: number; checkedAt: Date }>> {
+    const rows = await this.prices.aggregate<{
+      _id: Types.ObjectId;
+      count: number;
+      checkedAt: Date;
+    }>([
+      { $match: { validTo: null } },
+      {
+        $group: {
+          _id: '$branchId',
+          count: { $sum: 1 },
+          checkedAt: { $min: '$checkedAt' },
+        },
+      },
+    ]);
+    return new Map(rows.map(({ _id, ...rest }) => [_id.toString(), rest]));
+  }
+
+  async sheet(branchId: string): Promise<Buffer> {
+    const { items, current } = await this.load(branchId);
+    return writePriceSheet(
+      items.map(({ slug, name }) => ({
+        slug,
+        nameAr: name.ar,
+        nameEn: name.en,
+      })),
+      current,
+    );
+  }
+
+  /** What the file would change. Saves nothing. */
+  async check(branchId: string, file: Buffer): Promise<PriceFileResult> {
+    return (await this.compare(branchId, file)).result;
+  }
+
+  /** All rows or none. Items the file does not mention keep their price. */
+  async save(
+    branchId: string,
+    file: Buffer,
+    staffId: Types.ObjectId,
+  ): Promise<PriceFileResult> {
+    const { result, rows, current } = await this.compare(branchId, file);
+    if (result.problems.length > 0) {
+      throw new ApiException('price_file_has_errors');
+    }
+    const now = new Date();
+    const branch = new Types.ObjectId(branchId);
+    const same = rows.filter((row) => isSame(row, current.get(row.slug)));
+    const changed = rows.filter((row) => !same.includes(row));
+    const today = (list: SheetPrice[]) => ({
+      branchId: branch,
+      validTo: null,
+      slug: { $in: list.map(({ slug }) => slug) },
+    });
+    await this.connection.transaction(async (session) => {
+      await this.prices.updateMany(
+        today(same),
+        { checkedAt: now },
+        { session },
+      );
+      await this.prices.updateMany(
+        today(changed),
+        { validTo: now },
+        { session },
+      );
+      await this.prices.insertMany(
+        changed.flatMap(({ price, ...row }) =>
+          price === null
+            ? []
+            : [
+                {
+                  ...row,
+                  price,
+                  branchId: branch,
+                  validFrom: now,
+                  validTo: null,
+                  checkedAt: now,
+                  savedBy: staffId,
+                },
+              ],
+        ),
+        { session },
+      );
+    });
+    await this.audit.record(staffId, 'prices_changed', branchId);
+    return result;
+  }
+
+  /** Prices a patient may see today, for these items. */
+  async fresh(slugs: string[]): Promise<BranchPriceDocument[]> {
+    return this.prices
+      .find({
+        slug: { $in: slugs },
+        validTo: null,
+        checkedAt: { $gte: new Date(Date.now() - freshDays * day) },
+      })
+      .exec();
+  }
+
+  /** The lowest and highest price of one item, or null when nobody lists it. */
+  async range(slug: string): Promise<PriceRange | null> {
+    const rows = await this.fresh([slug]);
+    const open = await this.providers.listBranches({
+      _id: { $in: rows.map((row) => row.branchId) },
+      verified: true,
+    });
+    const ids = new Set(open.map(({ branch }) => branch._id.toString()));
+    const prices = rows
+      .filter((row) => ids.has(row.branchId.toString()))
+      .map(({ price }) => price);
+    if (prices.length === 0) return null;
+    return {
+      places: prices.length,
+      from: Math.min(...prices),
+      to: Math.max(...prices),
+    };
+  }
+
+  private async compare(branchId: string, file: Buffer) {
+    const { items, current } = await this.load(branchId);
+    const names = new Map(items.map(({ slug, name }) => [slug, name]));
+    const read = await readPriceSheet(file, new Set(names.keys()));
+    const rows = read.flatMap(({ price }) => (price ? [price] : []));
+    const changes = rows.filter((row) => !isSame(row, current.get(row.slug)));
+    const result: PriceFileResult = {
+      changes: changes.map((row) => ({
+        slug: row.slug,
+        name: names.get(row.slug)!,
+        from: current.get(row.slug)?.price ?? null,
+        to: row.price,
+      })),
+      unchanged: rows.filter(
+        (row) => row.price !== null && !changes.includes(row),
+      ).length,
+      problems: read.flatMap(({ row, slug, problem }) =>
+        problem ? [{ row, slug, problem }] : [],
+      ),
+    };
+    return { result, rows, current };
+  }
+
+  private async load(branchId: string) {
+    const { branch, provider } = await this.requireBranch(branchId);
+    const [items, rows] = await Promise.all([
+      this.catalogue.list(kindOfProvider[provider.type]),
+      this.prices.find({ branchId: branch._id, validTo: null }),
+    ]);
+    const current = new Map<string, SheetPrice>(
+      rows.map(({ slug, price, exclusions, preparation }) => [
+        slug,
+        { slug, price, exclusions, preparation },
+      ]),
+    );
+    return { items, current };
+  }
+
+  private async requireBranch(id: string): Promise<BranchOfProvider> {
+    const [found] = await this.providers.listBranches({ _id: id });
+    if (!found) throw new ApiException('branch_not_found');
+    return found;
+  }
+}
+
+function isSame(row: SheetPrice, now: SheetPrice | undefined): boolean {
+  if (row.price === null || !now) return row.price === (now?.price ?? null);
+  return (
+    row.price === now.price &&
+    row.exclusions === now.exclusions &&
+    row.preparation === now.preparation
+  );
+}

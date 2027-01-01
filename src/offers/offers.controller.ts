@@ -13,6 +13,7 @@ import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
+import { RequestsToPrice } from '../lab-scan-requests/requests-to-price.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { toOffersResponse, type OffersResponse } from './offers.response.js';
 import { OffersService } from './offers.service.js';
@@ -20,7 +21,10 @@ import { OffersService } from './offers.service.js';
 @Controller('requests/:reference/offers')
 @UseGuards(SessionGuard)
 export class OffersController {
-  constructor(private readonly offers: OffersService) {}
+  constructor(
+    private readonly offers: OffersService,
+    private readonly requestsToPrice: RequestsToPrice,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Up to three offers for my request' })
@@ -36,11 +40,12 @@ export class OffersController {
   @Post('refresh')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Ask for new prices' })
-  refresh(
+  async refresh(
     @CurrentUser() user: UserDocument,
     @Param('reference', { schema: referenceSchema }) reference: string,
   ): Promise<void> {
-    return this.offers.refresh(user._id, reference);
+    await this.offers.refresh(user._id, reference);
+    await this.requestsToPrice.announce(reference);
   }
 
   @Post(':offerId/accept')

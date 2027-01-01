@@ -15,6 +15,7 @@ import { LabScanRequestsController } from './lab-scan-requests.controller.js';
 import { LabScanRequestsRepository } from './lab-scan-requests.repository.js';
 import { LabScanRequestsService } from './lab-scan-requests.service.js';
 import { Patient, PatientSchema } from './patient.schema.js';
+import { RequestsToPrice } from './requests-to-price.js';
 import { RequestReviewService } from './request-review.service.js';
 import { RequestWorkflow } from './request-workflow.js';
 import { RequestedItemsService } from './requested-items.service.js';
@@ -37,6 +38,7 @@ import { StatusEvent, StatusEventSchema } from './status-event.schema.js';
   ],
   controllers: [LabScanRequestsController],
   providers: [
+    RequestsToPrice,
     LabScanRequestsService,
     LabScanRequestsRepository,
     RequestedItemsService,
@@ -44,6 +46,7 @@ import { StatusEvent, StatusEventSchema } from './status-event.schema.js';
     RequestWorkflow,
   ],
   exports: [
+    RequestsToPrice,
     LabScanRequestsRepository,
     LabScanRequestsService,
     RequestReviewService,
