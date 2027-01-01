@@ -59,6 +59,7 @@ export class Clinic {
       .save({
         email,
         role,
+        workScreen: '/staff',
         branchIds: branches.map((id) => new Types.ObjectId(id)),
         ...(isPlace && { mobile }),
       });
@@ -78,11 +79,16 @@ export class Clinic {
       .post('/api/v1/auth/staff/invite/accept')
       .send({ token, password: staffPassword, ...changes });
 
-  workSignIn = (email: string, password = staffPassword) =>
+  workSignIn = (
+    email: string,
+    password = staffPassword,
+    changes: { code?: string; device?: string } = {},
+  ) =>
     this.test
       .http()
       .post('/api/v1/auth/staff/sign-in')
-      .send({ email, password });
+      .set('Cookie', changes.device ?? '')
+      .send({ email, password, code: changes.code });
 
   async addBranch(type: ProviderType, verified = true) {
     const area = await this.test

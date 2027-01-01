@@ -9,6 +9,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Connection, Model } from 'mongoose';
 import request from 'supertest';
 import { configureApp } from '../src/app.setup.js';
+import { EmailSender, type Email } from '../src/email/email-sender.js';
 import { SmsSender } from '../src/sms/sms-sender.js';
 
 const baseUri =
@@ -28,7 +29,25 @@ export class TestSms extends SmsSender {
   }
 }
 
+/** Off at first, as on a server without a mailbox. */
+export class TestEmails extends EmailSender {
+  isOn = false;
+  readonly sent: Email[] = [];
+
+  send(email: Email): Promise<void> {
+    this.sent.push(email);
+    return Promise.resolve();
+  }
+
+  /** The code or the secret of the link in the last email. */
+  lastSecret(): string {
+    const { action } = this.sent.at(-1)!;
+    return 'code' in action ? action.code : action.url.split('#')[1];
+  }
+}
+
 export interface TestApp {
+  emails: TestEmails;
   app: NestExpressApplication;
   sms: TestSms;
   filesDir: string;
@@ -55,11 +74,14 @@ export async function startTestApp(name: string): Promise<TestApp> {
   const { SeedService } = await import('../src/seed/seed.service.js');
 
   const sms = new TestSms();
+  const emails = new TestEmails();
   const moduleRef = await Test.createTestingModule({ imports: [SeedModule] })
     .overrideProvider(ThrottlerGuard)
     .useValue({ canActivate: () => true })
     .overrideProvider(SmsSender)
     .useValue(sms)
+    .overrideProvider(EmailSender)
+    .useValue(emails)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>();
   configureApp(app);
@@ -70,6 +92,7 @@ export async function startTestApp(name: string): Promise<TestApp> {
   return {
     app,
     sms,
+    emails,
     filesDir,
     seed,
     http: () => request(app.getHttpServer()),

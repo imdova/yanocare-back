@@ -225,6 +225,7 @@ describe('Operations, places and administration (e2e)', () => {
         role: 'operations',
         ...changes,
       });
+    const tokenOf = ({ link }: { link: string }) => link.split('#')[1];
     const queue = (cookie: string) =>
       clinic.call(cookie, 'get', '/ops/requests');
 
@@ -234,16 +235,19 @@ describe('Operations, places and administration (e2e)', () => {
       const invite = await test
         .http()
         .post('/api/v1/auth/staff/invite')
-        .send(body)
+        .send({ token: tokenOf(body) })
         .expect(200);
       expect(invite.body).toEqual({
         email: 'new.person@example.com',
+        screen: '/staff',
         codeGoesTo: null,
       });
-      await clinic.acceptInvite(body.token, { password: 'short' }).expect(400);
+      await clinic
+        .acceptInvite(tokenOf(body), { password: 'short' })
+        .expect(400);
       const both = await Promise.all([
-        clinic.acceptInvite(body.token),
-        clinic.acceptInvite(body.token),
+        clinic.acceptInvite(tokenOf(body)),
+        clinic.acceptInvite(tokenOf(body)),
       ]);
       expect(new Set(both.map(({ status }) => status))).toEqual(
         new Set([204, 400]),
@@ -251,7 +255,7 @@ describe('Operations, places and administration (e2e)', () => {
 
       const { headers } = await clinic
         .workSignIn('NEW.person@example.com')
-        .expect(204);
+        .expect(200);
       expect(headers['set-cookie'][0]).toContain('Max-Age=43200');
       await queue(headers['set-cookie'][0]).expect(200);
     });
@@ -263,7 +267,7 @@ describe('Operations, places and administration (e2e)', () => {
       await add(email, place).expect(400);
       await add(email, { mobile }).expect(400);
       const first = await add(email, { ...place, mobile }).expect(200);
-      const { token } = first.body;
+      const token = tokenOf(first.body);
       await clinic.acceptInvite(token).expect(400);
 
       // No message about visits before the number is confirmed.
@@ -279,7 +283,7 @@ describe('Operations, places and administration (e2e)', () => {
       const again = await clinic
         .call(admin, 'post', '/admin/staff/reset-password', { email })
         .expect(200);
-      await clinic.acceptInvite(again.body.token).expect(204);
+      await clinic.acceptInvite(tokenOf(again.body)).expect(204);
     });
 
     it('refuses a link after seven days', async () => {
@@ -288,7 +292,7 @@ describe('Operations, places and administration (e2e)', () => {
       await test
         .model(User)
         .updateOne({ email }, { inviteExpiresAt: new Date() });
-      const late = await clinic.acceptInvite(body.token).expect(400);
+      const late = await clinic.acceptInvite(tokenOf(body)).expect(400);
       expect(late.body.error.code).toBe('invite_invalid');
     });
 
@@ -302,12 +306,12 @@ describe('Operations, places and administration (e2e)', () => {
       await test
         .model(User)
         .updateOne({ email }, { passwordLockedUntil: new Date(0) });
-      await clinic.workSignIn(email).expect(204);
+      await clinic.workSignIn(email).expect(200);
       // A right password starts the count again.
       for (let i = 0; i < 4; i++) await clinic.workSignIn(email, 'wrong one');
-      await clinic.workSignIn(email).expect(204);
+      await clinic.workSignIn(email).expect(200);
       await clinic.workSignIn(email, 'wrong one').expect(400);
-      await clinic.workSignIn(email).expect(204);
+      await clinic.workSignIn(email).expect(200);
     });
 
     it('answers the same for an unknown email and a wrong password', async () => {
@@ -326,12 +330,112 @@ describe('Operations, places and administration (e2e)', () => {
         .expect(200);
       await queue(person.cookie).expect(401);
       await clinic.workSignIn(person.email).expect(400);
-      const { headers } = await clinic.acceptInvite(body.token).expect(204);
+      const { headers } = await clinic.acceptInvite(tokenOf(body)).expect(204);
       await clinic
         .call(admin, 'post', '/admin/staff/remove', { email: person.email })
         .expect(204);
       await queue(headers['set-cookie'][0]).expect(401);
       await clinic.workSignIn(person.email).expect(400);
+    });
+
+    describe('with a mailbox', () => {
+      beforeAll(() => void (test.emails.isOn = true));
+      afterAll(() => void (test.emails.isOn = false));
+      const deviceOf = (headers: Record<string, unknown>) =>
+        (headers['set-cookie'] as string[]).find((cookie) =>
+          cookie.startsWith('yc_device'),
+        );
+
+      it('emails the link and opens the right screen', async () => {
+        const email = 'mail@example.com';
+        const { body } = await add(email, {
+          role: 'provider',
+          branchIds: [clinic.lab],
+          mobile: clinic.patients.newMobile(),
+        }).expect(200);
+        expect(body.emailed).toBe(true);
+        expect(test.emails.sent.at(-1)?.to).toBe(email);
+        expect(test.emails.lastSecret()).toBe(tokenOf(body));
+        const invite = await test
+          .http()
+          .post('/api/v1/auth/staff/invite')
+          .send({ token: tokenOf(body) });
+        expect(invite.body.screen).toBe('/lab');
+      });
+
+      it('asks for a code once on a new device', async () => {
+        const { email } = await clinic.addStaff('operations');
+        const first = await clinic.workSignIn(email).expect(200);
+        expect(first.body).toEqual({ codeSent: true });
+        expect(first.headers['set-cookie']).toBeUndefined();
+        const code = test.emails.lastSecret();
+
+        // Asking again within a minute sends nothing and keeps the code.
+        const count = test.emails.sent.length;
+        await clinic.workSignIn(email).expect(200);
+        expect(test.emails.sent).toHaveLength(count);
+
+        const wrong = code === '000000' ? '000001' : '000000';
+        await clinic.workSignIn(email, undefined, { code: wrong }).expect(400);
+        await clinic.workSignIn(email, 'wrong one', { code }).expect(400);
+        const opened = await clinic
+          .workSignIn(email, undefined, { code })
+          .expect(200);
+        expect(opened.body).toEqual({ codeSent: false });
+        const device = deviceOf(opened.headers);
+
+        const again = await clinic
+          .workSignIn(email, undefined, { device })
+          .expect(200);
+        expect(again.body).toEqual({ codeSent: false });
+        // A code works once, and a device of one person is no use to another.
+        await clinic.workSignIn(email, undefined, { code }).expect(400);
+        const other = await clinic.addStaff('finance');
+        const stranger = await clinic.workSignIn(other.email, undefined, {
+          device,
+        });
+        expect(stranger.body).toEqual({ codeSent: true });
+      });
+
+      it('stops guessing the code, even with the right password', async () => {
+        const { email } = await clinic.addStaff('operations');
+        await clinic.workSignIn(email).expect(200);
+        const code = test.emails.lastSecret();
+        const wrong = code === '000000' ? '000001' : '000000';
+        for (let i = 0; i < 4; i++) {
+          await clinic.workSignIn(email, undefined, { code: wrong });
+        }
+        await clinic.workSignIn(email, undefined, { code }).expect(400);
+      });
+
+      it('lets a person choose a new password by email', async () => {
+        const person = await clinic.addStaff('operations');
+        const forgot = (email: string) =>
+          test
+            .http()
+            .post('/api/v1/auth/staff/forgot')
+            .send({ email })
+            .expect(204);
+        const before = test.emails.sent.length;
+        await forgot('nobody@example.com');
+        expect(test.emails.sent).toHaveLength(before);
+        await forgot(person.email);
+        await forgot(person.email);
+        expect(test.emails.sent).toHaveLength(before + 1);
+
+        // Until the link is used, nothing changes for the person.
+        await queue(person.cookie).expect(200);
+        const password = 'a brand new phrase';
+        const token = test.emails.lastSecret();
+        const { headers } = await clinic
+          .acceptInvite(token, { password })
+          .expect(204);
+        await queue(person.cookie).expect(401);
+        await clinic.workSignIn(person.email).expect(400);
+        await clinic
+          .workSignIn(person.email, password, { device: deviceOf(headers) })
+          .expect(200);
+      });
     });
 
     it('never mixes a work account with a patient account', async () => {

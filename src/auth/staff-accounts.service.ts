@@ -4,11 +4,18 @@ import type { Model, Types } from 'mongoose';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { hashPassword } from './password-hash.js';
 import { hashToken, newToken } from './secret-token.js';
-import { SessionsService, type NewSession } from './sessions.service.js';
+import { SessionsService } from './sessions.service.js';
 import { SignInCodeService } from './sign-in-code.service.js';
+import { StaffDevicesService } from './staff-devices.service.js';
+import { StaffMailer } from './staff-mailer.service.js';
+import type { WorkSession } from './staff-sign-in.service.js';
 import { User, type UserDocument, type UserRole } from './user.schema.js';
 
-const inviteLifetime = 7 * 24 * 60 * 60 * 1000;
+const hour = 60 * 60 * 1000;
+const inviteLifetime = 7 * 24 * hour;
+const forgottenLifetime = hour;
+/** One email per account in this time, however often someone asks. */
+const forgottenEvery = 5 * 60 * 1000;
 
 export type StaffRole = Exclude<UserRole, 'patient'>;
 
@@ -18,6 +25,7 @@ export interface StaffDetails {
   /** Only people who work at a place have these. */
   mobile?: string;
   branchIds: Types.ObjectId[];
+  workScreen: string;
 }
 
 /** Who may work on the platform. Each person sets a password from a private link. */
@@ -27,11 +35,14 @@ export class StaffAccountsService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly sessions: SessionsService,
     private readonly codes: SignInCodeService,
+    private readonly devices: StaffDevicesService,
+    private readonly mailer: StaffMailer,
   ) {}
 
   list(): Promise<UserDocument[]> {
     return this.users
       .find({ email: { $exists: true }, active: true })
+      .select('+passwordHash')
       .sort({ createdAt: -1 })
       .limit(200)
       .exec();
@@ -43,6 +54,7 @@ export class StaffAccountsService {
     role,
     mobile,
     branchIds,
+    workScreen,
   }: StaffDetails): Promise<string> {
     const before = await this.users.findOne({ email });
     const sameMobile = mobile !== undefined && before?.workMobile === mobile;
@@ -52,6 +64,7 @@ export class StaffAccountsService {
         $set: {
           roles: [role],
           branchIds,
+          workScreen,
           active: true,
           ...(mobile && { workMobile: mobile }),
         },
@@ -78,12 +91,42 @@ export class StaffAccountsService {
           inviteHash: hashToken(token),
           inviteExpiresAt: new Date(Date.now() + inviteLifetime),
         },
-        $unset: { passwordHash: 1 },
+        $unset: { passwordHash: 1, devices: 1 },
       },
     );
     if (!user) throw new ApiException('not_found');
     await this.sessions.endAll(user._id);
     return token;
+  }
+
+  /**
+   * Anyone can ask, so the old password goes on working and the answer never
+   * says whether the email exists. An unused first link is not replaced.
+   */
+  async forgotten(email: string): Promise<void> {
+    const now = Date.now();
+    const token = newToken();
+    const user = await this.users.findOneAndUpdate(
+      {
+        email,
+        active: true,
+        passwordHash: { $exists: true },
+        $or: [
+          { inviteExpiresAt: { $exists: false } },
+          {
+            inviteExpiresAt: {
+              $lte: new Date(now + forgottenLifetime - forgottenEvery),
+            },
+          },
+        ],
+      },
+      {
+        inviteHash: hashToken(token),
+        inviteExpiresAt: new Date(now + forgottenLifetime),
+      },
+    );
+    // Not waited for, so the time taken says nothing either.
+    if (user) void this.mailer.sendLink(email, token, 'forgotten');
   }
 
   /** The account stays closed, because the audit log points to it. */
@@ -92,7 +135,12 @@ export class StaffAccountsService {
       { email },
       {
         $set: { active: false, branchIds: [] },
-        $unset: { passwordHash: 1, inviteHash: 1, inviteExpiresAt: 1 },
+        $unset: {
+          passwordHash: 1,
+          inviteHash: 1,
+          inviteExpiresAt: 1,
+          devices: 1,
+        },
       },
     );
     if (user) await this.sessions.endAll(user._id);
@@ -121,12 +169,12 @@ export class StaffAccountsService {
     await this.codes.send(user.workMobile);
   }
 
-  /** Sets the password, closes the link and signs the person in. */
+  /** Sets the password, closes the link and signs in on this device only. */
   async accept(
     token: string,
     password: string,
     code?: string,
-  ): Promise<NewSession> {
+  ): Promise<WorkSession> {
     const invited = await this.invited(token);
     const confirms = this.mustConfirmMobile(invited);
     if (confirms) {
@@ -142,11 +190,21 @@ export class StaffAccountsService {
           wrongPasswords: 0,
           ...(confirms && { workMobileConfirmedAt: new Date() }),
         },
-        $unset: { inviteHash: 1, inviteExpiresAt: 1, passwordLockedUntil: 1 },
+        $unset: {
+          inviteHash: 1,
+          inviteExpiresAt: 1,
+          passwordLockedUntil: 1,
+          devices: 1,
+        },
       },
       { returnDocument: 'after' },
     );
     if (!user) throw new ApiException('invite_invalid');
-    return this.sessions.start(user);
+    await this.sessions.endAll(user._id);
+    return {
+      session: await this.sessions.start(user),
+      // The link came by email or from an administrator, so no code is needed.
+      device: await this.devices.trust(user._id),
+    };
   }
 }

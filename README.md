@@ -33,46 +33,47 @@ npm run admin:add -- name@example.com
 
 ## Endpoints
 
-| Route                                                                       | Purpose                                                                                 |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `GET /areas`                                                                | Areas a patient can choose                                                              |
-| `GET /services?area=`                                                       | Services patients may see, and whether each can be booked                               |
-| `GET /services/:slug?area=`                                                 | One service                                                                             |
-| `POST /service-interests`                                                   | "Tell me when this opens in my area"                                                    |
-| `GET /catalogue/search?q=`                                                  | Tests and scans by Arabic or English name                                               |
-| `GET /catalogue/items?kind=`                                                | Every test or every scan                                                                |
-| `GET /catalogue/items/:slug`                                                | One test or scan                                                                        |
-| `GET /places`, `GET /places/:id`                                            | Places with a checked licence, without their phone                                      |
-| `POST /enquiries`                                                           | A message, or a place that wants to join. Staff answer at `/ops/enquiries`              |
-| `POST /auth/code`, `POST /auth/verify`                                      | Sign in with a code sent to the mobile                                                  |
-| `POST /auth/staff/sign-in`                                                  | The team and places sign in with an email and a password                                |
-| `POST /auth/staff/invite`, `/code`, `/accept`                               | The private link that sets a password, and the code that confirms a place's number      |
-| `GET /auth/me`, `POST /auth/sign-out`                                       | The signed-in person                                                                    |
-| `POST /requests`                                                            | Send a test and scan request, with up to 5 prescription files                           |
-| `GET /requests`, `GET /requests/:reference`                                 | The patient's own requests                                                              |
-| `POST /requests/:reference/answer`                                          | Answer a question about the prescription                                                |
-| `GET /requests/:reference/offers`                                           | Up to three offers                                                                      |
-| `POST /requests/:reference/offers/:offerId/accept`                          | Choose an offer                                                                         |
-| `POST /requests/:reference/offers/refresh`                                  | Ask for new prices                                                                      |
-| `GET /requests/:reference/bookings`                                         | The booked visits                                                                       |
-| `POST /requests/:reference/cancel`                                          | Cancel the request and its open visits                                                  |
-| `POST /bookings/:code/reschedule`, `/feedback`                              | Another day, and what happened at the visit                                             |
-| `/ops/...`                                                                  | The operations team: the queue, prescriptions, items, questions and offers              |
-| `/ops/price-lists/...`                                                      | Hours and prices of each branch, kept in an Excel file                                  |
-| `GET /catalogue/items/:slug/prices`                                         | The lowest and highest price today                                                      |
-| `/staff/bookings/...`                                                       | A lab or scan centre answers for its own branches. Operations can answer for any        |
-| `GET /doctors`, `GET /doctors/:slug`, `GET /doctors/practices/:id/slots`    | Doctors with a free time, one doctor, and the free times                                |
-| `/appointments/...`                                                         | The patient's bookings with doctors                                                     |
-| `/clinic/...`                                                               | A clinic answers its appointments and keeps its schedule                                |
-| `GET /packages`                                                             | Check-up packages with their tests and prices                                           |
-| `/medicine-orders/...`, `/pharmacy/orders/...`                              | Medicine orders, and the pharmacy that prices and delivers them                         |
-| `/quote-requests/...`, `/ops/quote-requests/...`                            | Written quotes for surgery and care at home                                             |
-| `GET /doctor-answers`, `/doctor-questions`, `/ops/doctor-questions`         | Public answers, a patient's questions, and the team that publishes them                 |
-| `/account/...`                                                              | The people on an account, everything held about it, withdrawing consent and deleting it |
-| `/finance/...`                                                              | Commission rates, monthly statements and disputes                                       |
-| `GET /reports?days=`                                                        | Coverage, speed, completion and price accuracy by area                                  |
-| `/admin/service-states`, `/admin/areas`, `/admin/catalogue`, `/admin/audit` | What is open, the tests and scans, and who changed what                                 |
-| `/admin/...`                                                                | Labs, scan centres, licence checks and staff access                                     |
+| Route                                                                       | Purpose                                                                                       |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `GET /areas`                                                                | Areas a patient can choose                                                                    |
+| `GET /services?area=`                                                       | Services patients may see, and whether each can be booked                                     |
+| `GET /services/:slug?area=`                                                 | One service                                                                                   |
+| `POST /service-interests`                                                   | "Tell me when this opens in my area"                                                          |
+| `GET /catalogue/search?q=`                                                  | Tests and scans by Arabic or English name                                                     |
+| `GET /catalogue/items?kind=`                                                | Every test or every scan                                                                      |
+| `GET /catalogue/items/:slug`                                                | One test or scan                                                                              |
+| `GET /places`, `GET /places/:id`                                            | Places with a checked licence, without their phone                                            |
+| `POST /enquiries`                                                           | A message, or a place that wants to join. Staff answer at `/ops/enquiries`                    |
+| `POST /auth/code`, `POST /auth/verify`                                      | Sign in with a code sent to the mobile                                                        |
+| `POST /auth/staff/sign-in`                                                  | The team and places sign in with an email and a password, and an emailed code on a new device |
+| `POST /auth/staff/forgot`                                                   | Emails a link for a new password                                                              |
+| `POST /auth/staff/invite`, `/code`, `/accept`                               | The private link that sets a password, and the code that confirms a place's number            |
+| `GET /auth/me`, `POST /auth/sign-out`                                       | The signed-in person                                                                          |
+| `POST /requests`                                                            | Send a test and scan request, with up to 5 prescription files                                 |
+| `GET /requests`, `GET /requests/:reference`                                 | The patient's own requests                                                                    |
+| `POST /requests/:reference/answer`                                          | Answer a question about the prescription                                                      |
+| `GET /requests/:reference/offers`                                           | Up to three offers                                                                            |
+| `POST /requests/:reference/offers/:offerId/accept`                          | Choose an offer                                                                               |
+| `POST /requests/:reference/offers/refresh`                                  | Ask for new prices                                                                            |
+| `GET /requests/:reference/bookings`                                         | The booked visits                                                                             |
+| `POST /requests/:reference/cancel`                                          | Cancel the request and its open visits                                                        |
+| `POST /bookings/:code/reschedule`, `/feedback`                              | Another day, and what happened at the visit                                                   |
+| `/ops/...`                                                                  | The operations team: the queue, prescriptions, items, questions and offers                    |
+| `/ops/price-lists/...`                                                      | Hours and prices of each branch, kept in an Excel file                                        |
+| `GET /catalogue/items/:slug/prices`                                         | The lowest and highest price today                                                            |
+| `/staff/bookings/...`                                                       | A lab or scan centre answers for its own branches. Operations can answer for any              |
+| `GET /doctors`, `GET /doctors/:slug`, `GET /doctors/practices/:id/slots`    | Doctors with a free time, one doctor, and the free times                                      |
+| `/appointments/...`                                                         | The patient's bookings with doctors                                                           |
+| `/clinic/...`                                                               | A clinic answers its appointments and keeps its schedule                                      |
+| `GET /packages`                                                             | Check-up packages with their tests and prices                                                 |
+| `/medicine-orders/...`, `/pharmacy/orders/...`                              | Medicine orders, and the pharmacy that prices and delivers them                               |
+| `/quote-requests/...`, `/ops/quote-requests/...`                            | Written quotes for surgery and care at home                                                   |
+| `GET /doctor-answers`, `/doctor-questions`, `/ops/doctor-questions`         | Public answers, a patient's questions, and the team that publishes them                       |
+| `/account/...`                                                              | The people on an account, everything held about it, withdrawing consent and deleting it       |
+| `/finance/...`                                                              | Commission rates, monthly statements and disputes                                             |
+| `GET /reports?days=`                                                        | Coverage, speed, completion and price accuracy by area                                        |
+| `/admin/service-states`, `/admin/areas`, `/admin/catalogue`, `/admin/audit` | What is open, the tests and scans, and who changed what                                       |
+| `/admin/...`                                                                | Labs, scan centres, licence checks and staff access                                           |
 
 Every error has the same shape: `{ error: { code, message: { ar, en }, fields } }`.
 
@@ -108,6 +109,7 @@ src/
   administration/      Places and staff access, and the first administrator
   audit/               Who opened a prescription or changed access
   sms/                 The text-message sender
+  email/               The email sender and its one design
   shared/              Small rules used by several areas
   infrastructure/      Database, private files, rate limits and the error format
   config/              Environment variables, checked at startup

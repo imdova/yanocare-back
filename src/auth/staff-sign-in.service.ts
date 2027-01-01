@@ -2,12 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { ApiException } from '../infrastructure/http/api-error.js';
+import type { StaffSignIn } from './auth.schemas.js';
 import { hashPassword, isPassword } from './password-hash.js';
 import { SessionsService, type NewSession } from './sessions.service.js';
+import { StaffDevicesService } from './staff-devices.service.js';
 import { User } from './user.schema.js';
 
 const maxWrong = 5;
 const lockFor = 15 * 60 * 1000;
+
+export interface WorkSession {
+  session: NewSession;
+  /** The secret of a device that is trusted from now on. */
+  device?: string;
+}
 
 /** Work accounts sign in with an email and a password. */
 @Injectable()
@@ -18,10 +26,17 @@ export class StaffSignInService {
   constructor(
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly sessions: SessionsService,
+    private readonly devices: StaffDevicesService,
   ) {}
 
-  /** One answer for every failure, so nobody learns which emails exist. */
-  async signIn(email: string, password: string): Promise<NewSession> {
+  /**
+   * One answer for a wrong email or password, so nobody learns which emails
+   * exist. Returns null after emailing a code, when the device is new.
+   */
+  async signIn(
+    { email, password, code }: StaffSignIn,
+    device?: string,
+  ): Promise<WorkSession | null> {
     const user = await this.users
       .findOne({ email, active: true, passwordHash: { $exists: true } })
       .select('+passwordHash');
@@ -32,11 +47,22 @@ export class StaffSignInService {
     if (!user || !mayTry || !isRight) {
       throw new ApiException('staff_sign_in_failed');
     }
+    const isKnown = await this.devices.isKnown(user, device);
+    if (!isKnown) {
+      if (!code) {
+        await this.devices.sendCode(user);
+        return null;
+      }
+      await this.devices.useCode(user, code);
+    }
     await this.users.updateOne(
       { _id: user._id },
       { $set: { wrongPasswords: 0 }, $unset: { passwordLockedUntil: 1 } },
     );
-    return this.sessions.start(user);
+    return {
+      session: await this.sessions.start(user),
+      ...(!isKnown && { device: await this.devices.trust(user._id) }),
+    };
   }
 
   private async countTry(userId: Types.ObjectId): Promise<boolean> {
