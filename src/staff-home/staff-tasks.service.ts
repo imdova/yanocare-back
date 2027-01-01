@@ -39,6 +39,9 @@ export interface StaffTask {
   since: string | null;
 }
 
+/** Without a proposed time, which waits for the patient instead. */
+const placeTurn = { status: 'awaiting', proposedSlotAt: null } as const;
+
 const operations: StaffRole[] = ['operations', 'admin'];
 const finance: StaffRole[] = ['finance', 'admin'];
 
@@ -81,8 +84,8 @@ export class StaffTasksService {
       this.task('enquiries', Enquiry, { answeredAt: null }),
       this.task('interests', ServiceInterest, withStatus('new')),
       // The place has to answer these, and the team calls when it does not.
-      this.task('visits', Booking, { status: 'awaiting' }),
-      this.task('appointments', Appointment, { status: 'awaiting' }),
+      this.task('visits', Booking, placeTurn, 'askedAt'),
+      this.task('appointments', Appointment, placeTurn, 'askedAt'),
     ];
   }
 

@@ -1,4 +1,13 @@
-import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  Put,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -6,12 +15,19 @@ import {
   acceptInviteSchema,
   forgotPasswordSchema,
   inviteSchema,
+  staffNameSchema,
   staffSignInSchema,
   type AcceptInvite,
   type ForgotPassword,
   type Invite,
+  type StaffName,
   type StaffSignIn,
 } from './auth.schemas.js';
+import { CurrentUser } from './current-user.decorator.js';
+import { RolesGuard, Roles } from './roles.guard.js';
+import { SessionGuard } from './session.guard.js';
+import type { UserDocument } from './user.schema.js';
+import { UsersService } from './users.service.js';
 import { deviceCookie, sessionCookie } from './session-cookie.js';
 import { StaffAccountsService } from './staff-accounts.service.js';
 import {
@@ -39,6 +55,7 @@ export class StaffAuthController {
   constructor(
     private readonly signIns: StaffSignInService,
     private readonly accounts: StaffAccountsService,
+    private readonly users: UsersService,
   ) {}
 
   @Post('sign-in')
@@ -95,6 +112,18 @@ export class StaffAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     this.open(response, await this.accounts.accept(token, password, code));
+  }
+
+  @Put('name')
+  @HttpCode(204)
+  @UseGuards(SessionGuard, RolesGuard)
+  @Roles('operations', 'finance', 'catalogue', 'provider', 'admin')
+  @ApiOperation({ summary: 'How colleagues see me' })
+  rename(
+    @CurrentUser() user: UserDocument,
+    @Body({ schema: staffNameSchema }) { name }: StaffName,
+  ): Promise<void> {
+    return this.users.rename(user._id, name);
   }
 
   private open(response: Response, { session, device }: WorkSession): void {

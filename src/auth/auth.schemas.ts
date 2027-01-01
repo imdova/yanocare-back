@@ -32,3 +32,7 @@ export const acceptInviteSchema = inviteSchema.extend({
   code: code.optional(),
 });
 export type AcceptInvite = z.infer<typeof acceptInviteSchema>;
+
+export const personNameSchema = z.string().trim().min(2).max(60);
+export const staffNameSchema = z.strictObject({ name: personNameSchema });
+export type StaffName = z.infer<typeof staffNameSchema>;

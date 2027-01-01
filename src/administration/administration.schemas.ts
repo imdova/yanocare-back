@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personNameSchema } from '../auth/auth.schemas.js';
 import { userRoles } from '../auth/user.schema.js';
 import type { StaffRole } from '../auth/staff-accounts.service.js';
 import { providerTypes } from '../providers/provider.schema.js';
@@ -52,6 +53,7 @@ export const setStaffSchema = z
   .strictObject({
     email: emailSchema,
     role: z.enum(staffRoles),
+    name: personNameSchema.optional(),
     /** For people at a place. They confirm it with a code. */
     mobile: mobileSchema.optional(),
     branchIds: z.array(objectIdSchema).max(20).default([]),

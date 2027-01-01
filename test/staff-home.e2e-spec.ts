@@ -99,7 +99,7 @@ describe('The first page of the team (e2e)', () => {
     const { activity } = await home(admin.cookie);
     expect(activity[0]).toMatchObject({
       by: 'patient',
-      email: null,
+      name: null,
       action: 'request_submitted',
       reference,
     });

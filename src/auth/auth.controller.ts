@@ -28,6 +28,8 @@ export interface AccountResponse {
   /** Patients have a mobile, and work accounts have an email. */
   mobile: string | null;
   email: string | null;
+  /** Work accounts only, once it was written. */
+  name: string | null;
   roles: UserRole[];
 }
 
@@ -67,6 +69,7 @@ export class AuthController {
     return {
       mobile: user.mobile ?? null,
       email: user.email ?? null,
+      name: user.name ?? null,
       roles: user.roles,
     };
   }

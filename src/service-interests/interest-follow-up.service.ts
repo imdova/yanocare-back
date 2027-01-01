@@ -173,9 +173,9 @@ export class InterestFollowUpService {
   private async toResponses(
     rows: ServiceInterestDocument[],
   ): Promise<InterestResponse[]> {
-    const [names, emails] = await Promise.all([
+    const [names, actors] = await Promise.all([
       this.names(),
-      this.users.emailsOf(
+      this.users.actorsOf(
         rows.flatMap((row) => row.followUps.map((step) => step.actorUserId)),
       ),
     ]);
@@ -190,7 +190,7 @@ export class InterestFollowUpService {
       followUps: row.followUps.map(({ to, note, actorUserId, at }) => ({
         to: to ?? null,
         note: note ?? null,
-        by: emails.get(actorUserId.toString()) || null,
+        by: actors(actorUserId).name,
         at,
       })),
     }));

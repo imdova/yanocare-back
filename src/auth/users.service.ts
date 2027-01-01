@@ -3,6 +3,12 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { User } from './user.schema.js';
 
+export interface Actor {
+  by: 'team' | 'place' | 'patient';
+  /** The name or work email of someone in the team. */
+  name: string | null;
+}
+
 @Injectable()
 export class UsersService {
   constructor(@InjectModel(User.name) private readonly users: Model<User>) {}
@@ -21,6 +27,29 @@ export class UsersService {
   async emailsOf(ids: Types.ObjectId[]): Promise<Map<string, string>> {
     const users = await this.users.find({ _id: { $in: ids } });
     return new Map(users.map((u) => [u._id.toString(), u.email ?? '']));
+  }
+
+  /** A way to say who did something. Patients and places are never named. */
+  async actorsOf(
+    ids: Types.ObjectId[],
+  ): Promise<(id: Types.ObjectId) => Actor> {
+    const users = await this.users
+      .find({ _id: { $in: ids } })
+      .select('name email roles')
+      .lean();
+    const byId = new Map(users.map((user) => [user._id.toString(), user]));
+    return (id) => {
+      const user = byId.get(id.toString());
+      if (!user || user.roles.includes('patient')) {
+        return { by: 'patient', name: null };
+      }
+      if (user.roles.includes('provider')) return { by: 'place', name: null };
+      return { by: 'team', name: user.name ?? user.email ?? null };
+    };
+  }
+
+  async rename(userId: Types.ObjectId, name: string): Promise<void> {
+    await this.users.updateOne({ _id: userId }, { name });
   }
 
   /** Confirmed numbers of the people who answer for a branch. */

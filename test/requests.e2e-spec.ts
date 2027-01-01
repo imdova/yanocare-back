@@ -33,6 +33,7 @@ describe('Sign-in, search and requests (e2e)', () => {
         .expect(200);
       expect(me.body).toEqual({
         mobile,
+        name: null,
         roles: ['patient'],
         email: null,
       });

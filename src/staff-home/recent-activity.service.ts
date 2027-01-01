@@ -3,18 +3,15 @@ import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import type { AuditAction } from '../audit/audit-log.schema.js';
 import { AuditService } from '../audit/audit.service.js';
-import { User } from '../auth/user.schema.js';
+import { UsersService, type Actor } from '../auth/users.service.js';
 import { LabScanRequest } from '../lab-scan-requests/lab-scan-request.schema.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
 import { StatusEvent } from '../lab-scan-requests/status-event.schema.js';
 
 const shown = 6;
 
-export interface Activity {
+export interface Activity extends Actor {
   at: string;
-  by: 'team' | 'place' | 'patient';
-  /** Only for the team. Patients and places are never named here. */
-  email: string | null;
   action: AuditAction | `request_${RequestStatus}`;
   /** The request it was about, such as YC-482175. */
   reference: string | null;
@@ -26,6 +23,7 @@ export class RecentActivityService {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     private readonly audit: AuditService,
+    private readonly users: UsersService,
   ) {}
 
   async latest(): Promise<Activity[]> {
@@ -63,27 +61,14 @@ export class RecentActivityService {
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, shown);
 
-    const users = await this.connection
-      .model<User>(User.name)
-      .find({ _id: { $in: rows.map(({ actorUserId }) => actorUserId) } })
-      .select('email roles')
-      .lean();
-    const byId = new Map(users.map((user) => [user._id.toString(), user]));
-    return rows.map(({ at, actorUserId, action, reference }) => {
-      const user = byId.get(actorUserId.toString());
-      const by = whoIs(user?.roles);
-      return {
-        at: at.toISOString(),
-        by,
-        email: by === 'team' ? (user?.email ?? null) : null,
-        action,
-        reference,
-      };
-    });
+    const actors = await this.users.actorsOf(
+      rows.map(({ actorUserId }) => actorUserId),
+    );
+    return rows.map(({ at, actorUserId, action, reference }) => ({
+      at: at.toISOString(),
+      ...actors(actorUserId),
+      action,
+      reference,
+    }));
   }
-}
-
-function whoIs(roles: User['roles'] = ['patient']): Activity['by'] {
-  if (roles.includes('patient')) return 'patient';
-  return roles.includes('provider') ? 'place' : 'team';
 }
