@@ -1,0 +1,78 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Types, type HydratedDocument } from 'mongoose';
+import {
+  catalogueKinds,
+  type CatalogueKind,
+} from '../catalogue/catalogue-item.schema.js';
+import { requestStatuses, type RequestStatus } from './request-status.js';
+
+export const bodySides = ['right', 'left'] as const;
+export type BodySide = (typeof bodySides)[number];
+
+/** Names are copied, so a later catalogue edit does not change an old request. */
+@Schema({ _id: false })
+export class RequestedItem {
+  @Prop({ type: String, required: true })
+  slug: string;
+
+  @Prop({ type: String, required: true, enum: catalogueKinds })
+  kind: CatalogueKind;
+
+  @Prop({ type: String, required: true })
+  nameAr: string;
+
+  @Prop({ type: String, required: true })
+  nameEn: string;
+
+  @Prop({ type: String, enum: bodySides })
+  side?: BodySide;
+}
+const RequestedItemSchema = SchemaFactory.createForClass(RequestedItem);
+
+@Schema({ timestamps: true, collection: 'requests' })
+export class LabScanRequest {
+  /** What the patient sees and says on the phone, such as YC-482175. */
+  @Prop({ type: String, required: true, unique: true })
+  reference: string;
+
+  @Prop({ type: Types.ObjectId, required: true, ref: 'User' })
+  userId: Types.ObjectId;
+
+  /** Made by the website, so sending the same form twice creates one request. */
+  @Prop({ type: String, required: true })
+  submissionId: string;
+
+  @Prop({ type: Types.ObjectId, required: true, ref: 'Patient' })
+  patientId: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, required: true, ref: 'Area' })
+  areaId: Types.ObjectId;
+
+  /** YYYY-MM-DD in Cairo. Empty means the earliest day. */
+  @Prop({ type: String })
+  preferredDate?: string;
+
+  @Prop({ type: Boolean, required: true })
+  homeCollection: boolean;
+
+  @Prop({ type: [RequestedItemSchema], required: true })
+  items: RequestedItem[];
+
+  @Prop({ type: Number, required: true })
+  attachmentCount: number;
+
+  @Prop({ type: String, required: true, enum: ['ar', 'en'] })
+  locale: 'ar' | 'en';
+
+  @Prop({ type: String, required: true, enum: requestStatuses })
+  status: RequestStatus;
+
+  createdAt: Date;
+}
+
+export type LabScanRequestDocument = HydratedDocument<LabScanRequest>;
+export const LabScanRequestSchema =
+  SchemaFactory.createForClass(LabScanRequest);
+LabScanRequestSchema.index({ userId: 1, submissionId: 1 }, { unique: true });
+LabScanRequestSchema.index({ userId: 1, createdAt: -1 });
+LabScanRequestSchema.index({ status: 1, createdAt: 1 });

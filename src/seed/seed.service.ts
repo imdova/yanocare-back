@@ -3,7 +3,9 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { Area } from '../areas/area.schema.js';
 import { CareService } from '../care-services/care-service.schema.js';
+import { CatalogueItem } from '../catalogue/catalogue-item.schema.js';
 import { areasData } from './areas.data.js';
+import { catalogueData } from './catalogue.data.js';
 import { careServicesData } from './care-services.data.js';
 
 /**
@@ -17,6 +19,8 @@ export class SeedService {
     @InjectModel(Area.name) private readonly areas: Model<Area>,
     @InjectModel(CareService.name)
     private readonly services: Model<CareService>,
+    @InjectModel(CatalogueItem.name)
+    private readonly catalogue: Model<CatalogueItem>,
   ) {}
 
   async run(): Promise<void> {
@@ -38,6 +42,15 @@ export class SeedService {
             $set: { ...service, order },
             $setOnInsert: { defaultState },
           },
+          upsert: true,
+        },
+      })),
+    );
+    await this.catalogue.bulkWrite(
+      catalogueData.map(({ slug, ...item }) => ({
+        updateOne: {
+          filter: { slug },
+          update: { $set: item, $setOnInsert: { active: true } },
           upsert: true,
         },
       })),

@@ -1,27 +1,19 @@
-import { getModelToken } from '@nestjs/mongoose';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
-import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Model } from 'mongoose';
-import request from 'supertest';
-import { configureApp } from '../src/app.setup.js';
 import { Area } from '../src/areas/area.schema.js';
 import { AreaServiceState } from '../src/care-services/area-service-state.schema.js';
 import { CareService } from '../src/care-services/care-service.schema.js';
 import type { ServiceState } from '../src/care-services/service-state.js';
 import { ServiceInterest } from '../src/service-interests/service-interest.schema.js';
+import { startTestApp, type TestApp } from './test-app.js';
 
-const baseUri =
-  process.env.TEST_MONGODB_URI ?? 'mongodb://127.0.0.1:27017/?replicaSet=rs0';
-
-describe('Yano Care API (e2e)', () => {
-  let app: NestExpressApplication;
+describe('Services and interests (e2e)', () => {
+  let test: TestApp;
   let areas: Model<Area>;
   let services: Model<CareService>;
   let areaStates: Model<AreaServiceState>;
   let interests: Model<ServiceInterest>;
 
-  const http = () => request(app.getHttpServer());
+  const http = () => test.http();
   const interest = {
     service: 'doctor-visit',
     area: 'maadi',
@@ -45,40 +37,18 @@ describe('Yano Care API (e2e)', () => {
   }
 
   beforeAll(async () => {
-    const uri = new URL(baseUri);
-    uri.pathname = `/yanocare_e2e_${process.pid}`;
-    process.env.NODE_ENV = 'test';
-    process.env.MONGODB_URI = uri.toString();
-    const { SeedModule } = await import('../src/seed/seed.module.js');
-    const { SeedService } = await import('../src/seed/seed.service.js');
-
-    const moduleRef = await Test.createTestingModule({ imports: [SeedModule] })
-      .overrideProvider(ThrottlerGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
-    app = moduleRef.createNestApplication<NestExpressApplication>();
-    configureApp(app);
-    await app.init();
-
-    areas = app.get(getModelToken(Area.name), { strict: false });
-    services = app.get(getModelToken(CareService.name), { strict: false });
-    areaStates = app.get(getModelToken(AreaServiceState.name), {
-      strict: false,
-    });
-    interests = app.get(getModelToken(ServiceInterest.name), {
-      strict: false,
-    });
-    await app.get(SeedService).run();
+    test = await startTestApp('services');
+    areas = test.model(Area);
+    services = test.model(CareService);
+    areaStates = test.model(AreaServiceState);
+    interests = test.model(ServiceInterest);
   });
 
   beforeEach(async () => {
     await Promise.all([areaStates.deleteMany({}), interests.deleteMany({})]);
   });
 
-  afterAll(async () => {
-    await areas.db.dropDatabase();
-    await app.close();
-  });
+  afterAll(() => test.close());
 
   it('reports a healthy database', async () => {
     const { body } = await http().get('/api/health').expect(200);
@@ -179,9 +149,8 @@ describe('Yano Care API (e2e)', () => {
   });
 
   it('keeps states chosen by staff when reference data is synced again', async () => {
-    const { SeedService } = await import('../src/seed/seed.service.js');
     await services.updateOne({ slug: 'medicines' }, { defaultState: 'hidden' });
-    await app.get(SeedService).run();
+    await test.seed();
     const { body } = await http().get('/api/v1/services').expect(200);
     expect(body).toHaveLength(11);
     await services.updateOne({ slug: 'medicines' }, { defaultState: 'listed' });
