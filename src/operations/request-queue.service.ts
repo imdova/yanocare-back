@@ -85,7 +85,8 @@ export interface QueueResponse {
 
 export interface RequestFileResponse extends QueueRow {
   createdAt: string;
-  patient: { name: string; mobile: string };
+  /** `id` opens the patient's file, which asks for a reason. */
+  patient: { id: string; name: string; mobile: string };
   preferredDate: string | null;
   homeCollection: boolean;
   homeAddress: string | null;
@@ -186,7 +187,7 @@ export class RequestQueueService {
     return {
       ...toRow(request, { areas, team, me, patientDecides }),
       createdAt: request.createdAt.toISOString(),
-      patient: { name, mobile },
+      patient: { id: request.userId.toString(), name, mobile },
       preferredDate: request.preferredDate ?? null,
       homeCollection: request.homeCollection,
       homeAddress,
