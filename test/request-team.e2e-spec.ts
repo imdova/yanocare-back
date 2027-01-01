@@ -185,9 +185,7 @@ describe('Who follows a request (e2e)', () => {
     const own = await clinic.call(cookie, 'get', `/requests/${reference}`);
     expect(JSON.stringify(own.body)).not.toContain('بترد بعد 6');
 
-    const copy = await clinic
-      .call(cookie, 'get', '/account/data')
-      .expect(200);
+    const copy = await clinic.call(cookie, 'get', '/account/data').expect(200);
     expect(JSON.stringify(copy.body)).toContain('بترد بعد 6');
     await clinic.call(cookie, 'post', '/account/delete').expect(204);
     const { _id } = await test
