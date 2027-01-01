@@ -13,6 +13,7 @@ import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-reque
 import { LabScanRequestsService } from '../lab-scan-requests/lab-scan-requests.service.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
+import { PersonalData } from '../personal-data/personal-data.js';
 import { ServiceInterestsRepository } from '../service-interests/service-interests.repository.js';
 
 const closedStatuses: RequestStatus[] = ['completed', 'no_show', 'cancelled'];
@@ -34,6 +35,7 @@ export class AccountService {
     private readonly bookingRecords: BookingsRepository,
     private readonly enquiries: EnquiriesService,
     private readonly interests: ServiceInterestsRepository,
+    private readonly personalData: PersonalData,
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
     private readonly audit: AuditService,
@@ -58,6 +60,7 @@ export class AccountService {
       requests.map((request) => [request._id.toString(), request.reference]),
     );
     return {
+      ...(await this.personalData.export(user._id)),
       mobile: user.mobile,
       people,
       requests: requests.map((request) => ({
@@ -100,6 +103,7 @@ export class AccountService {
         await this.bookings.cancelRequest(user._id, request.reference);
       }
     }
+    await this.personalData.erase(user._id);
     await this.records.eraseIdentity(user._id);
     await this.enquiries.forget(user.mobile);
     await this.interests.forget(user.mobile);

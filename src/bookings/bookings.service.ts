@@ -12,6 +12,7 @@ import {
 import { PatientNotifier } from '../notifications/patient-notifier.js';
 import { PlaceNotifier } from '../notifications/place-notifier.js';
 import { cairoDate, isBookableDate } from '../shared/cairo-date.js';
+import { visitTotal } from '../visits/visit-total.js';
 import { requestStatusFrom, type BookingStatus } from './booking-status.js';
 import type { BookingDocument } from './booking.schema.js';
 import {
@@ -232,7 +233,18 @@ export class BookingsService {
       const booking = bookings.find(({ code }) => code === filter.code)!;
       const { reason, backToOperations } = work(booking);
       await booking.save({ session });
-      await this.commissions.follow(booking, session);
+      await this.commissions.follow(
+        {
+          _id: booking._id,
+          code: booking.code,
+          status: booking.status,
+          createdAt: booking.createdAt,
+          feedback: booking.feedback,
+          branchId: booking.visit.branchId,
+          amount: visitTotal(booking.visit),
+        },
+        session,
+      );
 
       let { status } = request;
       if (backToOperations) {

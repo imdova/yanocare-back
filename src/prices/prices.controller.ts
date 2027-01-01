@@ -20,12 +20,15 @@ import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
+import { CatalogueService } from '../catalogue/catalogue.service.js';
+import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import type { SendOffers } from '../offers/offers.schemas.js';
 import {
   toBranchResponse,
   type BranchResponse,
 } from '../providers/branch.response.js';
+import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
@@ -33,6 +36,7 @@ import { PriceListOffersService } from './price-list-offers.service.js';
 import { visitDetailsSchema, type VisitDetails } from './prices.schemas.js';
 import {
   PricesService,
+  type PlacePrice,
   type PriceFileResult,
   type PriceRange,
 } from './prices.service.js';
@@ -48,6 +52,43 @@ export interface PricedBranchResponse extends BranchResponse {
   hours: VisitDetails['hours'] | null;
   homeCollectionFee: number | null;
   prices: { count: number; checkedAt: Date } | null;
+}
+
+export interface PackageResponse {
+  slug: string;
+  name: LocalizedText;
+  audience: string | null;
+  tests: { slug: string; name: LocalizedText }[];
+  prices: PlacePrice[];
+}
+
+@Controller('packages')
+export class PackagesController {
+  constructor(
+    private readonly catalogue: CatalogueService,
+    private readonly prices: PricesService,
+  ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Check-up packages, every test, and who offers them',
+  })
+  async list(): Promise<PackageResponse[]> {
+    const items = await this.catalogue.listOrderable('test');
+    const names = new Map(items.map(({ slug, name }) => [slug, name]));
+    const packages = items.filter(({ includes }) => includes.length > 0);
+    const prices = await this.prices.byPlace(packages.map(({ slug }) => slug));
+    return packages.map(({ slug, name, audience, includes }) => ({
+      slug,
+      name,
+      audience,
+      tests: includes.flatMap((test) => {
+        const found = names.get(test);
+        return found ? [{ slug: test, name: found }] : [];
+      }),
+      prices: prices.get(slug) ?? [],
+    }));
+  }
 }
 
 @Controller('catalogue/items/:slug/prices')
@@ -82,7 +123,8 @@ export class PricesController {
       this.providers.listBranches({}),
       this.prices.summaries(),
     ]);
-    return branches.map((place) => ({
+    const priced = branches.filter(({ provider }) => itemKindOf[provider.type]);
+    return priced.map((place) => ({
       ...toBranchResponse(place),
       hours: place.branch.hours ?? null,
       homeCollectionFee: place.branch.homeCollectionFee ?? null,

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model, Types } from 'mongoose';
+import type { ClientSession, Model, Types } from 'mongoose';
 import { PrivateFiles } from '../infrastructure/files/private-files.js';
 import { Attachment } from './attachment.schema.js';
 import { Consent } from './consent.schema.js';
@@ -8,7 +8,7 @@ import {
   LabScanRequest,
   type LabScanRequestDocument,
 } from './lab-scan-request.schema.js';
-import { Patient } from './patient.schema.js';
+import { Patient, type PatientDocument } from './patient.schema.js';
 
 export const erasedName = '—';
 
@@ -38,6 +38,53 @@ export class PatientRecords {
 
   allConsents(userId: Types.ObjectId): Promise<Consent[]> {
     return this.consents.find({ userId }).sort({ givenAt: -1 }).exec();
+  }
+
+  /** The person a visit is for. The same name is kept once. */
+  savePerson(
+    userId: Types.ObjectId,
+    person: Pick<Patient, 'name' | 'relation'>,
+    session: ClientSession,
+  ): Promise<PatientDocument> {
+    return this.patients
+      .findOneAndUpdate(
+        { ownerUserId: userId, ...person },
+        { $setOnInsert: { ownerUserId: userId, ...person } },
+        { upsert: true, returnDocument: 'after', session },
+      )
+      .orFail()
+      .exec();
+  }
+
+  async namesOf(ids: Types.ObjectId[]): Promise<Map<string, string>> {
+    const people = await this.patients.find({ _id: { $in: ids } });
+    return new Map(people.map((p) => [p._id.toString(), p.name]));
+  }
+
+  /** For a form that can be sent twice without a transaction. */
+  async recordConsentOnce(
+    consent: Pick<Consent, 'userId' | 'requestId' | 'purpose' | 'textVersion'>,
+  ): Promise<void> {
+    await this.consents.updateOne(
+      consent,
+      { $setOnInsert: { givenAt: new Date() } },
+      { upsert: true },
+    );
+  }
+
+  async recordConsents(
+    about: Pick<Consent, 'userId' | 'patientId' | 'requestId'>,
+    consents: Pick<Consent, 'purpose' | 'textVersion'>[],
+    session: ClientSession,
+  ): Promise<void> {
+    await this.consents.insertMany(
+      consents.map((consent) => ({
+        ...about,
+        ...consent,
+        givenAt: new Date(),
+      })),
+      { session },
+    );
   }
 
   /** Recorded beside the consent it takes back. Nothing is overwritten. */

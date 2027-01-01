@@ -69,6 +69,14 @@ export class CareServicesService {
     return found;
   }
 
+  /** Refuses a service that does not take requests in this area. */
+  async requireBookable(slug: string, areaSlug?: string): Promise<void> {
+    const { bookable } = await this.getPublic(slug, areaSlug).catch(() => ({
+      bookable: false,
+    }));
+    if (!bookable) throw new ApiException('service_not_open');
+  }
+
   /** Every service with its default state and the areas that differ. */
   async listSettings(): Promise<ServiceSettings[]> {
     const [services, rows, areas] = await Promise.all([

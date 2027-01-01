@@ -17,8 +17,11 @@ export class PlaceNotifier {
   ) {}
 
   /** Says nothing about the patient or the items. */
-  async newRequest(branchId: Types.ObjectId): Promise<void> {
-    const link = new URL('/lab', this.config.get('SITE_URL', { infer: true }));
+  async newRequest(
+    branchId: Types.ObjectId,
+    screen: '/lab' | '/clinic' | '/pharmacy' = '/lab',
+  ): Promise<void> {
+    const link = new URL(screen, this.config.get('SITE_URL', { infer: true }));
     try {
       const mobiles = await this.users.mobilesOfBranch(branchId);
       await Promise.all(

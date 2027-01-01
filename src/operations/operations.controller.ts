@@ -31,6 +31,7 @@ import {
   toBranchResponse,
   type BranchResponse,
 } from '../providers/branch.response.js';
+import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
@@ -99,9 +100,9 @@ export class OperationsController {
   @Get('branches')
   @ApiOperation({ summary: 'Verified branches that can be offered' })
   async branches(): Promise<BranchResponse[]> {
-    return (await this.providers.listBranches({ verified: true })).map(
-      toBranchResponse,
-    );
+    return (await this.providers.listBranches({ verified: true }))
+      .filter(({ provider }) => itemKindOf[provider.type])
+      .map(toBranchResponse);
   }
 
   @Put('requests/:reference/items')

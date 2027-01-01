@@ -5,14 +5,13 @@ import type {
   LabScanRequestDocument,
   RequestedItem,
 } from '../lab-scan-requests/lab-scan-request.schema.js';
+import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import type { Visit } from '../visits/visit.schema.js';
 import type { Offer } from './quote.schema.js';
 import type { OfferInput } from './offers.schemas.js';
 
 type VisitInput = OfferInput['visits'][number];
-
-const kindOfProvider = { lab: 'test', scan_centre: 'scan' } as const;
 
 /** Turns what operations typed into an offer a patient can trust. */
 @Injectable()
@@ -52,7 +51,7 @@ export class OfferBuilder {
     const items = new Map(wanted.map((item) => [itemKey(item), item]));
     const lines = input.lines.map((line) => {
       const item = items.get(itemKey(line))!;
-      if (item.kind !== kindOfProvider[provider.type]) {
+      if (item.kind !== itemKindOf[provider.type]) {
         throw new ApiException('offer_items_mismatch');
       }
       return {

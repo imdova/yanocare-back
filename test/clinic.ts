@@ -1,7 +1,10 @@
 import { Area } from '../src/areas/area.schema.js';
 import { User, type UserRole } from '../src/auth/user.schema.js';
 import { Branch } from '../src/providers/branch.schema.js';
-import { Provider } from '../src/providers/provider.schema.js';
+import {
+  Provider,
+  type ProviderType,
+} from '../src/providers/provider.schema.js';
 import { Patients, requestForm } from './patient.js';
 import type { TestApp } from './test-app.js';
 
@@ -54,7 +57,7 @@ export class Clinic {
     return { mobile, cookie };
   }
 
-  async addBranch(type: 'lab' | 'scan_centre', verified = true) {
+  async addBranch(type: ProviderType, verified = true) {
     const area = await this.test
       .model(Area)
       .findOne({ slug: 'maadi' })

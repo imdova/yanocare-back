@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { jsonForm } from '../shared/json-form.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import { itemKey } from './item-key.js';
 import { bodySides } from './lab-scan-request.schema.js';
@@ -62,18 +63,6 @@ const requestSchema = z
   });
 export type CreateLabScanRequest = z.infer<typeof requestSchema>;
 
-/** The form travels as JSON text beside the photos. */
-export const createLabScanRequestSchema = z
-  .string()
-  .max(20_000)
-  .transform((text, context): unknown => {
-    try {
-      return JSON.parse(text);
-    } catch {
-      context.addIssue({ code: 'custom', message: 'Invalid JSON' });
-      return z.NEVER;
-    }
-  })
-  .pipe(requestSchema);
+export const createLabScanRequestSchema = jsonForm(requestSchema);
 
 export const referenceSchema = z.string().regex(/^YC-\d{6}$/);

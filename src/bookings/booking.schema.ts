@@ -16,7 +16,7 @@ export class VisitFeedback {
   @Prop({ type: Date, required: true })
   at: Date;
 }
-const VisitFeedbackSchema = SchemaFactory.createForClass(VisitFeedback);
+export const VisitFeedbackSchema = SchemaFactory.createForClass(VisitFeedback);
 
 /** Only for a completed visit. The price is asked about separately. */
 @Schema({ _id: false })
@@ -30,7 +30,7 @@ export class VisitReview {
   @Prop({ type: Date, required: true })
   at: Date;
 }
-const VisitReviewSchema = SchemaFactory.createForClass(VisitReview);
+export const VisitReviewSchema = SchemaFactory.createForClass(VisitReview);
 
 /** One per provider. */
 @Schema({ timestamps: true })
@@ -68,6 +68,10 @@ export class Booking {
 
   @Prop({ type: Date })
   arrivedAt?: Date;
+
+  /** When the message of the evening before was sent. */
+  @Prop({ type: Date })
+  remindedAt?: Date;
 
   @Prop({ type: VisitFeedbackSchema })
   feedback?: VisitFeedback;

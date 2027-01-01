@@ -7,6 +7,7 @@ import {
   CatalogueItem,
   type CatalogueItemDocument,
   type CatalogueKind,
+  type PackageAudience,
 } from './catalogue-item.schema.js';
 import type { SaveCatalogueItem } from './catalogue.schemas.js';
 import { EmptySearch } from './empty-search.schema.js';
@@ -19,6 +20,9 @@ export interface CatalogueItemResponse {
   kind: CatalogueKind;
   name: LocalizedText;
   needsSide: boolean;
+  /** The tests in a check-up package. Empty for everything else. */
+  includes: string[];
+  audience: PackageAudience | null;
 }
 
 export interface CatalogueEntry extends CatalogueItemResponse {
@@ -79,7 +83,10 @@ export class CatalogueService {
 
   /** Adds an item, or changes one. Its slug and kind never change. */
   async save(slug: string, input: SaveCatalogueItem): Promise<void> {
-    const { kind, name, synonyms, needsSide, active } = input;
+    const { kind, name, synonyms, needsSide, active, includes, audience } =
+      input;
+    // Every test must exist, so a package never lists an empty name.
+    await this.requireAll(includes);
     const terms = [name.ar, name.en, ...synonyms].map(normalizeSearchText);
     await this.items.updateOne(
       { slug },
@@ -90,6 +97,8 @@ export class CatalogueService {
           searchTerms: [...new Set(terms.filter(Boolean))],
           needsSide,
           active,
+          includes,
+          audience,
         },
         $setOnInsert: { kind },
       },
@@ -107,7 +116,15 @@ export class CatalogueService {
     );
   }
 
+  /** Single tests or scans. Packages have their own list. */
   async list(kind: CatalogueKind): Promise<CatalogueItemResponse[]> {
+    return (await this.listOrderable(kind)).filter(
+      ({ includes }) => includes.length === 0,
+    );
+  }
+
+  /** Everything a place can price: packages too. */
+  async listOrderable(kind: CatalogueKind): Promise<CatalogueItemResponse[]> {
     const items = await this.items.find({ kind, active: true }).exec();
     return items
       .sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'))
@@ -139,5 +156,7 @@ function toResponse(item: CatalogueItemDocument): CatalogueItemResponse {
     kind: item.kind,
     name: { ar: item.nameAr, en: item.nameEn },
     needsSide: item.needsSide,
+    includes: item.includes,
+    audience: item.audience ?? null,
   };
 }
