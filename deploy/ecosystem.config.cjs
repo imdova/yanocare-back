@@ -18,7 +18,11 @@ module.exports = {
       name: 'yanocare-web',
       cwd: `${home}/web`,
       script: 'node_modules/next/dist/bin/next',
-      args: 'start -p 3100 -H 127.0.0.1',
+      // The name, not 127.0.0.1: Next calls itself "localhost", and with any other
+      // value the Arabic rewrite counts as another site and answers 500 over https.
+      args: 'start -p 3100 -H localhost',
+      // nginx connects to 127.0.0.1, so "localhost" must not become ::1.
+      node_args: '--dns-result-order=ipv4first',
       env: { NODE_ENV: 'production' },
       max_memory_restart: '700M',
     },
