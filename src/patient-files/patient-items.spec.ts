@@ -20,7 +20,7 @@ describe('what a patient asked for', () => {
     fromAppointment({ ...row, ...changes } as Appointment);
 
   it('never shows what the patient told the clinic', () => {
-    expect(JSON.stringify(fromAppointment(appointment))).not.toContain('صداع');
+    expect(JSON.stringify(read())).not.toContain('صداع');
   });
 
   it('calls whoever owes the answer about an appointment', () => {
