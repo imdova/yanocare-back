@@ -4,10 +4,12 @@ import type { UserDocument } from '../auth/user.schema.js';
 import { CommissionsService } from '../finance/commissions.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { LabScanRequestsService } from '../lab-scan-requests/lab-scan-requests.service.js';
+import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
 import {
   RequestWorkflow,
   type RequestChange,
+  type RequestFilter,
 } from '../lab-scan-requests/request-workflow.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
 import { PlaceNotifier } from '../notifications/place-notifier.js';
@@ -46,15 +48,40 @@ export class BookingsService {
     return this.bookings.listForRequest(request._id);
   }
 
-  /** Cancels what has not happened yet. Visits already made stay as they are. */
   async cancelRequest(
     userId: Types.ObjectId,
     reference: string,
   ): Promise<void> {
-    await this.workflow.change({ userId, reference }, async (change) => {
+    await this.cancel({ userId, reference }, userId, 'patient cancelled');
+  }
+
+  /** For the team, such as when the patient cancels by phone. */
+  async closeRequest(
+    actorUserId: Types.ObjectId,
+    reference: string,
+  ): Promise<LabScanRequestDocument> {
+    const { request } = await this.cancel(
+      { reference },
+      actorUserId,
+      'team closed',
+    );
+    await this.patientNotifier.notify(request, 'closed');
+    return request;
+  }
+
+  /** Cancels what has not happened yet. Visits already made stay as they are. */
+  private cancel(
+    filter: RequestFilter,
+    actorUserId: Types.ObjectId,
+    reason: 'patient cancelled' | 'team closed',
+  ): Promise<RequestChange> {
+    return this.workflow.change(filter, async (change) => {
       const { request, session } = change;
-      if (request.status === 'cancelled') return;
-      if (request.status === 'completed' || request.status === 'no_show') {
+      // A patient may press the button twice. The team closes once.
+      if (request.status === 'cancelled' && reason === 'patient cancelled') {
+        return change;
+      }
+      if (['completed', 'no_show', 'cancelled'].includes(request.status)) {
         throw new ApiException('request_changed');
       }
       const bookings = await this.bookings.listForRequest(request._id, session);
@@ -67,9 +94,10 @@ export class BookingsService {
       await this.workflow.moveTo(
         change,
         requestStatusFrom(bookings.map((b) => b.status)) ?? 'cancelled',
-        userId,
-        'patient cancelled',
+        actorUserId,
+        reason,
       );
+      return change;
     });
   }
 

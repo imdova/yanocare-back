@@ -107,6 +107,27 @@ export class BookingsRepository {
       .exec();
   }
 
+  /**
+   * Requests where every place that has not answered offered another time, so
+   * the patient is the one to call.
+   */
+  async withNewTime(requestIds: Types.ObjectId[]): Promise<Set<string>> {
+    const waiting = await this.bookings
+      .find({ requestId: { $in: requestIds }, status: 'awaiting' })
+      .select('requestId proposedSlotAt')
+      .lean();
+    const withPlace = new Set(
+      waiting
+        .filter(({ proposedSlotAt }) => !proposedSlotAt)
+        .map(({ requestId }) => requestId.toString()),
+    );
+    return new Set(
+      waiting
+        .map(({ requestId }) => requestId.toString())
+        .filter((id) => !withPlace.has(id)),
+    );
+  }
+
   /** Items some place already agreed to do, or is being asked to do. */
   async activeItemKeys(
     requestId: Types.ObjectId,

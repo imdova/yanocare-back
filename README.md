@@ -61,7 +61,7 @@ npm run admin:add -- name@example.com
 | `GET /staff/home`, `/tasks`, `POST /staff/search`                           | What waits for each role, today and the last week, and finding work by number or mobile       |
 | `GET /ops/visits?view=`, `/ops/visits/:code`                                | Every visit to labs, scan centres and doctors, by whose turn it is                            |
 | `/ops/service-interests/...`                                                | Who waits for a closed service, the demand by area, and the calls made                        |
-| `/ops/...`                                                                  | The operations team: the queue, prescriptions, items, questions and offers                    |
+| `/ops/...`                                                                  | The operations team: the queue, owners, deadlines, notes, items and offers                    |
 | `/ops/price-lists/...`                                                      | Hours and prices of each branch, kept in an Excel file                                        |
 | `GET /catalogue/items/:slug/prices`                                         | The lowest and highest price today                                                            |
 | `/staff/bookings/...`                                                       | A lab or scan centre answers for its own branches. Operations can answer for any              |

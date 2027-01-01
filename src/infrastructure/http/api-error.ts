@@ -164,6 +164,20 @@ export const apiErrors = {
       en: 'This request has changed. Refresh the page to see where it stands.',
     },
   },
+  request_taken: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'زميل مسك الطلب ده قبلك. حدّث الصفحة.',
+      en: 'A colleague already took this request. Refresh the page.',
+    },
+  },
+  colleague_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'الزميل ده مش في الفريق دلوقتي. اختار حد تاني.',
+      en: 'This person is not in the team now. Choose someone else.',
+    },
+  },
   offers_not_ready: {
     status: HttpStatus.NOT_FOUND,
     message: {
