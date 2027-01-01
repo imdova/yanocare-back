@@ -11,15 +11,35 @@ const originList = z
   )
   .pipe(z.array(z.url()).min(1));
 
-export const envSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'])
-    .default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  MONGODB_URI: z.string().startsWith('mongodb'),
-  CORS_ORIGINS: originList,
-  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
-  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
-});
+/** 32 random bytes in base64, from `openssl rand -base64 32`. */
+const secretKey = z
+  .string()
+  .refine(
+    (value) => Buffer.from(value, 'base64').length === 32,
+    'Must be 32 random bytes in base64. Create one with: openssl rand -base64 32',
+  );
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    MONGODB_URI: z.string().startsWith('mongodb'),
+    CORS_ORIGINS: originList,
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
+    AUTH_SECRET: secretKey,
+    FILES_ENCRYPTION_KEY: secretKey,
+    FILES_DIR: z.string().min(1).default('./data/files'),
+    SMS_PROVIDER: z.enum(['none', 'console']).default('none'),
+  })
+  .refine(
+    (env) => env.NODE_ENV !== 'production' || env.SMS_PROVIDER !== 'console',
+    {
+      path: ['SMS_PROVIDER'],
+      message: 'The console sender would write sign-in codes to the logs',
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;

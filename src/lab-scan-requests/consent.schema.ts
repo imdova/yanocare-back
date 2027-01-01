@@ -1,0 +1,26 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Types } from 'mongoose';
+
+/** Proof of what a patient agreed to. Rows are added, never changed. */
+@Schema({ collection: 'consents' })
+export class Consent {
+  @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true })
+  userId: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, required: true, ref: 'Patient' })
+  patientId: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, required: true, ref: 'LabScanRequest' })
+  requestId: Types.ObjectId;
+
+  @Prop({ type: String, required: true })
+  purpose: string;
+
+  @Prop({ type: String, required: true })
+  textVersion: string;
+
+  @Prop({ type: Date, required: true })
+  givenAt: Date;
+}
+
+export const ConsentSchema = SchemaFactory.createForClass(Consent);

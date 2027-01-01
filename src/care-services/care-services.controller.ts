@@ -1,10 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
-import {
-  areaQuerySchema,
-  slugSchema,
-  type AreaQuery,
-} from './care-services.schemas.js';
+import { areaQuerySchema, type AreaQuery } from './care-services.schemas.js';
+import { slugSchema } from '../shared/slug.schema.js';
 import {
   CareServicesService,
   type CareServiceResponse,

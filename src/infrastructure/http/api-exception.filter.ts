@@ -17,6 +17,7 @@ import {
 const codeByStatus: Partial<Record<number, ApiErrorCode>> = {
   [HttpStatus.BAD_REQUEST]: 'validation_failed',
   [HttpStatus.NOT_FOUND]: 'not_found',
+  [HttpStatus.PAYLOAD_TOO_LARGE]: 'file_too_large',
   [HttpStatus.TOO_MANY_REQUESTS]: 'too_many_requests',
 };
 
