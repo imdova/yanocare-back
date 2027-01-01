@@ -11,6 +11,7 @@ import {
   toBranchResponse,
   type BranchResponse,
 } from '../providers/branch.response.js';
+import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 
 /** What a visitor may see. The phone number comes with a confirmed booking. */
@@ -57,7 +58,8 @@ export class PlacesController {
     ]);
     return found.flatMap((item) => {
       const area = areas.get(item.branch.areaId.toString());
-      if (!area) return [];
+      // Clinics and pharmacies have their own pages.
+      if (!area || !itemKindOf[item.provider.type]) return [];
       const { id, type, provider, branch, address } = toBranchResponse(item);
       const { latitude, longitude } = item.branch;
       return [

@@ -10,7 +10,8 @@ export class Consent {
   @Prop({ type: Types.ObjectId, required: true, ref: 'Patient' })
   patientId: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, required: true, ref: 'LabScanRequest' })
+  /** The request, appointment or order the patient agreed to send. */
+  @Prop({ type: Types.ObjectId, required: true })
   requestId: Types.ObjectId;
 
   @Prop({ type: String, required: true })

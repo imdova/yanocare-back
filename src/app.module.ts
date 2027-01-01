@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AdministrationModule } from './administration/administration.module.js';
+import { AppointmentsModule } from './appointments/appointments.module.js';
 import { AreasModule } from './areas/areas.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
@@ -41,6 +42,7 @@ import { ServiceInterestsModule } from './service-interests/service-interests.mo
     PlacesModule,
     ReportsModule,
     AccountModule,
+    AppointmentsModule,
   ],
 })
 export class AppModule {}

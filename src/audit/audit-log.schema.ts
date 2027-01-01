@@ -12,6 +12,7 @@ export const auditActions = [
   'area_changed',
   'catalogue_changed',
   'account_deleted',
+  'doctor_changed',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

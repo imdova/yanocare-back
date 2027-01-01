@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { Types } from 'mongoose';
 import { UsersService } from '../auth/users.service.js';
 import type { Env } from '../config/env.schema.js';
 import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
@@ -23,12 +24,27 @@ const messages = {
     ar: 'يانو كير: المكان اقترح ميعاد تاني لحجزك. شوفه ورد عليه.',
     en: 'Yano Care: the provider offered another time. Please see it and answer.',
   },
+  appointment_declined: {
+    ar: 'يانو كير: العيادة اعتذرت عن ميعادك. اختار ميعاد تاني من هنا.',
+    en: 'Yano Care: the clinic cannot take your appointment. Choose another time here.',
+  },
+  appointment_cancelled: {
+    ar: 'يانو كير: العيادة لغت ميعادك. التفاصيل هنا.',
+    en: 'Yano Care: the clinic cancelled your appointment. See the details here.',
+  },
   declined: {
     ar: 'يانو كير: المكان اعتذر عن ميعادك. بندورلك على مكان تاني.',
     en: 'Yano Care: the provider cannot take your visit. We are looking for another one.',
   },
 };
 export type PatientMessage = keyof typeof messages;
+
+export interface MessageTarget {
+  userId: Types.ObjectId;
+  locale: 'ar' | 'en';
+  /** The page that explains the message, without the language. */
+  path: string;
+}
 
 @Injectable()
 export class PatientNotifier {
@@ -40,21 +56,31 @@ export class PatientNotifier {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  /** A message that cannot be sent never undoes the change it is about. */
-  async notify(
-    request: LabScanRequestDocument,
+  /** About a test or scan request. */
+  notify(
+    { locale, reference, userId }: LabScanRequestDocument,
     message: PatientMessage,
   ): Promise<void> {
-    const { locale, reference, userId } = request;
+    return this.tell(
+      { locale, userId, path: `/account/requests/${reference}` },
+      message,
+    );
+  }
+
+  /** A message that cannot be sent never undoes the change it is about. */
+  async tell(
+    { locale, userId, path }: MessageTarget,
+    message: PatientMessage,
+  ): Promise<void> {
     const site = this.config.get('SITE_URL', { infer: true });
-    const path = `${locale === 'en' ? '/en' : ''}/account/requests/${reference}`;
+    const url = new URL((locale === 'en' ? '/en' : '') + path, site);
     try {
       await this.sms.send(
         await this.users.mobileOf(userId),
-        `${messages[message][locale]} ${new URL(path, site).href}`,
+        `${messages[message][locale]} ${url.href}`,
       );
     } catch {
-      this.logger.warn(`Message "${message}" was not sent for ${reference}`);
+      this.logger.warn(`Message "${message}" was not sent for ${path}`);
     }
   }
 }

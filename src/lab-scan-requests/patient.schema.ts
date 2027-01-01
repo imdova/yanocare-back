@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Types } from 'mongoose';
+import { Types, type HydratedDocument } from 'mongoose';
 
 /** The person the visit is for. One account can hold several. */
 @Schema({ timestamps: true })
@@ -14,5 +14,6 @@ export class Patient {
   relation: 'self' | 'family';
 }
 
+export type PatientDocument = HydratedDocument<Patient>;
 export const PatientSchema = SchemaFactory.createForClass(Patient);
 PatientSchema.index({ ownerUserId: 1, relation: 1, name: 1 }, { unique: true });

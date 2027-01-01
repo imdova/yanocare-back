@@ -3,7 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model, Types } from 'mongoose';
 import { Attachment, type AttachmentDocument } from './attachment.schema.js';
-import { Consent } from './consent.schema.js';
+import type { Consent } from './consent.schema.js';
+import { PatientRecords } from './patient-records.js';
 import {
   LabScanRequest,
   type LabScanRequestDocument,
@@ -50,7 +51,7 @@ export class LabScanRequestsRepository {
     @InjectModel(LabScanRequest.name)
     private readonly requests: Model<LabScanRequest>,
     @InjectModel(Patient.name) private readonly patients: Model<Patient>,
-    @InjectModel(Consent.name) private readonly consents: Model<Consent>,
+    private readonly records: PatientRecords,
     @InjectModel(Attachment.name)
     private readonly attachments: Model<Attachment>,
     @InjectModel(StatusEvent.name)
@@ -170,13 +171,11 @@ export class LabScanRequestsRepository {
     { userId, patient, request, attachments, consents }: NewLabScanRequest,
   ): Promise<LabScanRequestDocument> {
     const at = new Date();
-    const savedPatient = await this.patients
-      .findOneAndUpdate(
-        { ownerUserId: userId, ...patient },
-        { $setOnInsert: { ownerUserId: userId, ...patient } },
-        { upsert: true, returnDocument: 'after', session },
-      )
-      .orFail();
+    const savedPatient = await this.records.savePerson(
+      userId,
+      patient,
+      session,
+    );
 
     const [saved] = await this.requests.create(
       [
@@ -192,15 +191,10 @@ export class LabScanRequestsRepository {
       { session },
     );
 
-    await this.consents.insertMany(
-      consents.map((consent) => ({
-        ...consent,
-        userId,
-        patientId: savedPatient._id,
-        requestId: saved._id,
-        givenAt: at,
-      })),
-      { session },
+    await this.records.recordConsents(
+      { userId, patientId: savedPatient._id, requestId: saved._id },
+      consents,
+      session,
     );
     await this.attachments.insertMany(
       attachments.map((file) => ({ ...file, requestId: saved._id })),

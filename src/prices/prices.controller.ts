@@ -26,6 +26,7 @@ import {
   toBranchResponse,
   type BranchResponse,
 } from '../providers/branch.response.js';
+import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
@@ -82,7 +83,8 @@ export class PricesController {
       this.providers.listBranches({}),
       this.prices.summaries(),
     ]);
-    return branches.map((place) => ({
+    const priced = branches.filter(({ provider }) => itemKindOf[provider.type]);
+    return priced.map((place) => ({
       ...toBranchResponse(place),
       hours: place.branch.hours ?? null,
       homeCollectionFee: place.branch.homeCollectionFee ?? null,

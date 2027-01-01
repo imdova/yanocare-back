@@ -5,6 +5,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { CatalogueService } from '../catalogue/catalogue.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
+import { itemKindOf } from '../providers/provider.schema.js';
 import {
   ProvidersService,
   type BranchOfProvider,
@@ -23,7 +24,6 @@ import {
 const day = 24 * 60 * 60 * 1000;
 /** Older prices must be checked again before a patient sees them. */
 export const freshDays = 30;
-const kindOfProvider = { lab: 'test', scan_centre: 'scan' } as const;
 
 export interface PriceChange {
   slug: string;
@@ -200,8 +200,10 @@ export class PricesService {
 
   private async load(branchId: string) {
     const { branch, provider } = await this.requireBranch(branchId);
+    const kind = itemKindOf[provider.type];
+    if (!kind) throw new ApiException('branch_not_found');
     const [items, rows] = await Promise.all([
-      this.catalogue.list(kindOfProvider[provider.type]),
+      this.catalogue.list(kind),
       this.prices.find({ branchId: branch._id, validTo: null }),
     ]);
     const current = new Map<string, SheetPrice>(

@@ -199,6 +199,27 @@ export const apiErrors = {
       en: 'Some rows need correcting before saving.',
     },
   },
+  slot_taken: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الميعاد ده اتحجز حالًا. اختار ميعاد تاني.',
+      en: 'Someone just took this time. Choose another one.',
+    },
+  },
+  doctor_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مش لاقيين الدكتور ده.',
+      en: 'We could not find this doctor.',
+    },
+  },
+  appointment_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مش لاقيين الميعاد ده.',
+      en: 'We could not find this appointment.',
+    },
+  },
   slot_invalid: {
     status: HttpStatus.BAD_REQUEST,
     message: {

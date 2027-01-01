@@ -8,8 +8,6 @@ import {
 } from 'mongoose';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { ProvidersService } from '../providers/providers.service.js';
-import { visitTotal } from '../visits/visit-total.js';
-import type { Visit } from '../visits/visit.schema.js';
 import {
   CommissionLine,
   commissionOn,
@@ -25,7 +23,9 @@ export interface SettledBooking {
   _id: Types.ObjectId;
   code: string;
   status: string;
-  visit: Visit;
+  branchId: Types.ObjectId;
+  /** What both sides agreed to, in whole piastres. */
+  amount: number;
   /** When the patient accepted the offer. */
   createdAt: Date;
   feedback?: { visited: boolean; priceMatched?: boolean };
@@ -74,9 +74,9 @@ export class CommissionsService {
         {
           bookingId: booking._id,
           code: booking.code,
-          branchId: booking.visit.branchId,
+          branchId: booking.branchId,
           reason,
-          agreedAmount: visitTotal(booking.visit),
+          agreedAmount: booking.amount,
           openedAt: new Date(),
         },
       ],
@@ -191,8 +191,8 @@ export class CommissionsService {
       {
         bookingId: booking._id,
         code: booking.code,
-        branchId: booking.visit.branchId,
-        baseAmount: visitTotal(booking.visit),
+        branchId: booking.branchId,
+        baseAmount: booking.amount,
       },
       booking.createdAt,
       session,
