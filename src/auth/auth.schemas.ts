@@ -13,8 +13,13 @@ export type VerifyCode = z.infer<typeof verifyCodeSchema>;
 export const staffSignInSchema = z.strictObject({
   email: emailSchema,
   password: z.string().min(1).max(200),
+  /** From the email, on a new device. */
+  code: code.optional(),
 });
 export type StaffSignIn = z.infer<typeof staffSignInSchema>;
+
+export const forgotPasswordSchema = z.strictObject({ email: emailSchema });
+export type ForgotPassword = z.infer<typeof forgotPasswordSchema>;
 
 export const inviteSchema = z.strictObject({
   token: z.string().min(20).max(100),

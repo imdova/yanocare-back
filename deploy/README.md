@@ -16,6 +16,7 @@ cd /var/www/yanocare/api
 bash deploy/setup.sh        # once
 bash deploy/deploy.sh all   # every release: api, web or all
 bash deploy/twilio.sh AC... YanoCare   # text messages. Asks for the key and the test numbers
+bash deploy/email.sh no-reply@yanocare.com   # emails to staff. Asks for the mailbox password
 ```
 
 The first time, also copy `deploy/nginx/*` to `/etc/nginx/sites-available`, link them in

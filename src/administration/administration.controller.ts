@@ -18,11 +18,13 @@ import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { StaffAccountsService } from '../auth/staff-accounts.service.js';
+import { StaffMailer } from '../auth/staff-mailer.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import {
   toBranchResponse,
   type BranchResponse,
 } from '../providers/branch.response.js';
+import type { ProviderType } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
@@ -36,6 +38,14 @@ import {
   type VerifyBranch,
 } from './administration.schemas.js';
 
+/** Where each kind of place answers its requests. */
+const placeScreens: Record<ProviderType, string> = {
+  lab: '/lab',
+  scan_centre: '/lab',
+  clinic: '/clinic',
+  pharmacy: '/pharmacy',
+};
+
 export interface StaffResponse {
   email: string;
   role: string;
@@ -47,8 +57,9 @@ export interface StaffResponse {
 }
 
 export interface InviteLinkResponse {
-  /** Goes into the private link. Shown once, to the administrator. */
-  token: string;
+  /** Private, and given once. For sending by hand when the email fails. */
+  link: string;
+  emailed: boolean;
 }
 
 /** Labs, scan centres, and who may work on the platform. */
@@ -60,6 +71,7 @@ export class AdministrationController {
     private readonly providers: ProvidersService,
     private readonly areas: AreasService,
     private readonly accounts: StaffAccountsService,
+    private readonly mailer: StaffMailer,
     private readonly audit: AuditService,
   ) {}
 
@@ -113,7 +125,7 @@ export class AdministrationController {
       role: user.roles[0],
       mobile: user.workMobile ?? null,
       mobileConfirmed: Boolean(user.workMobileConfirmedAt),
-      waiting: Boolean(user.inviteExpiresAt),
+      waiting: !user.passwordHash,
       branchIds: user.branchIds.map(String),
     }));
   }
@@ -133,10 +145,13 @@ export class AdministrationController {
     }
     const token = await this.accounts.save({
       ...details,
+      workScreen: branches[0]
+        ? placeScreens[toBranchResponse(branches[0]).type]
+        : '/staff',
       branchIds: branchIds.map((id) => new Types.ObjectId(id)),
     });
     await this.audit.record(admin._id, 'staff_changed', details.email);
-    return { token };
+    return this.deliver(details.email, token);
   }
 
   @Post('staff/remove')
@@ -161,7 +176,18 @@ export class AdministrationController {
     this.refuseOwn(admin, email);
     const token = await this.accounts.invite(email);
     await this.audit.record(admin._id, 'password_reset', email);
-    return { token };
+    return this.deliver(email, token, 'reset');
+  }
+
+  private async deliver(
+    email: string,
+    token: string,
+    kind: 'new' | 'reset' = 'new',
+  ): Promise<InviteLinkResponse> {
+    return {
+      link: this.mailer.linkOf(token),
+      emailed: await this.mailer.sendLink(email, token, kind),
+    };
   }
 
   /** Nobody can lock themselves, and so everybody, out. */

@@ -1,21 +1,33 @@
-import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import {
   acceptInviteSchema,
+  forgotPasswordSchema,
   inviteSchema,
   staffSignInSchema,
   type AcceptInvite,
+  type ForgotPassword,
   type Invite,
   type StaffSignIn,
 } from './auth.schemas.js';
-import { sessionCookie } from './session-cookie.js';
+import { deviceCookie, sessionCookie } from './session-cookie.js';
 import { StaffAccountsService } from './staff-accounts.service.js';
-import { StaffSignInService } from './staff-sign-in.service.js';
+import {
+  StaffSignInService,
+  type WorkSession,
+} from './staff-sign-in.service.js';
+
+export interface SignInResponse {
+  /** True when this device is new and a code was emailed. */
+  codeSent: boolean;
+}
 
 export interface InviteResponse {
   email: string;
+  /** The page that opens after the password is set. */
+  screen: string;
   /** The end of the number that gets a code, or null when none is needed. */
   codeGoesTo: string | null;
 }
@@ -30,13 +42,26 @@ export class StaffAuthController {
   ) {}
 
   @Post('sign-in')
-  @HttpCode(204)
-  @ApiOperation({ summary: 'Sign in to work with an email and a password' })
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Email and password, and a code on a new device' })
   async signIn(
-    @Body({ schema: staffSignInSchema }) { email, password }: StaffSignIn,
+    @Body({ schema: staffSignInSchema }) input: StaffSignIn,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
+  ): Promise<SignInResponse> {
+    const device = deviceCookie.read(request);
+    const opened = await this.signIns.signIn(input, device);
+    if (opened) this.open(response, opened);
+    return { codeSent: opened === null };
+  }
+
+  @Post('forgot')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Email a link for a new password' })
+  forgot(
+    @Body({ schema: forgotPasswordSchema }) { email }: ForgotPassword,
   ): Promise<void> {
-    sessionCookie.write(response, await this.signIns.signIn(email, password));
+    return this.accounts.forgotten(email);
   }
 
   @Post('invite')
@@ -49,6 +74,7 @@ export class StaffAuthController {
     const needsCode = this.accounts.mustConfirmMobile(user);
     return {
       email: user.email!,
+      screen: user.workScreen ?? '/staff',
       codeGoesTo: needsCode ? user.workMobile!.slice(-3) : null,
     };
   }
@@ -68,9 +94,11 @@ export class StaffAuthController {
     { token, password, code }: AcceptInvite,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
-    sessionCookie.write(
-      response,
-      await this.accounts.accept(token, password, code),
-    );
+    this.open(response, await this.accounts.accept(token, password, code));
+  }
+
+  private open(response: Response, { session, device }: WorkSession): void {
+    sessionCookie.write(response, session);
+    if (device) deviceCookie.write(response, device);
   }
 }

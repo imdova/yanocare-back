@@ -47,6 +47,24 @@ export class User {
   @Prop({ type: Date })
   inviteExpiresAt?: Date;
 
+  /** Where this person works, such as /staff or /lab. */
+  @Prop({ type: String })
+  workScreen?: string;
+
+  @Prop({ type: String, select: false })
+  emailCodeHash?: string;
+
+  @Prop({ type: Date })
+  emailCodeExpiresAt?: Date;
+
+  /** Devices that gave the emailed code. Only hashes are kept. */
+  @Prop({
+    type: [{ _id: false, hash: String, until: Date }],
+    select: false,
+    default: undefined,
+  })
+  devices?: { hash: string; until: Date }[];
+
   /** Work accounts only. Scrypt, with its own salt. Never read by default. */
   @Prop({ type: String, select: false })
   passwordHash?: string;

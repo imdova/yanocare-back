@@ -45,7 +45,22 @@ export const envSchema = z
       .regex(/^\+201\d{9}(,\+201\d{9})*$/)
       .transform((numbers) => numbers.split(','))
       .optional(),
+    EMAIL_PROVIDER: z.enum(['none', 'console', 'smtp']).default('none'),
+    SMTP_HOST: z.string().min(3).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(465),
+    /** The mailbox that emails come from. */
+    SMTP_USER: z.email().optional(),
+    SMTP_PASSWORD: z.string().min(1).optional(),
   })
+  .refine(
+    (env) =>
+      env.EMAIL_PROVIDER !== 'smtp' ||
+      Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD),
+    {
+      path: ['EMAIL_PROVIDER'],
+      message: 'SMTP needs its host, user and password',
+    },
+  )
   .refine(
     (env) =>
       env.SMS_PROVIDER !== 'twilio' ||
@@ -61,7 +76,9 @@ export const envSchema = z
     },
   )
   .refine(
-    (env) => env.NODE_ENV !== 'production' || env.SMS_PROVIDER !== 'console',
+    (env) =>
+      env.NODE_ENV !== 'production' ||
+      (env.SMS_PROVIDER !== 'console' && env.EMAIL_PROVIDER !== 'console'),
     {
       path: ['SMS_PROVIDER'],
       message: 'The console sender would write sign-in codes to the logs',

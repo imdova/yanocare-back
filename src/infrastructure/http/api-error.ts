@@ -143,6 +143,13 @@ export const apiErrors = {
       en: 'The email or password is not right. After 5 wrong tries, sign-in stops for 15 minutes.',
     },
   },
+  email_unavailable: {
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    message: {
+      ar: 'مش قادرين نبعت إيميل دلوقتي. جرّب بعد شوية.',
+      en: 'We cannot send an email right now. Please try again later.',
+    },
+  },
   invite_invalid: {
     status: HttpStatus.BAD_REQUEST,
     message: {

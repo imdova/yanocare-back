@@ -1,7 +1,7 @@
-import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
 import { StaffAccountsService } from '../auth/staff-accounts.service.js';
+import { StaffMailer } from '../auth/staff-mailer.service.js';
 import { emailSchema } from '../shared/email.schema.js';
 
 /**
@@ -14,8 +14,8 @@ const app = await NestFactory.createApplicationContext(AppModule, {
 });
 const token = await app
   .get(StaffAccountsService, { strict: false })
-  .save({ email, role: 'admin', branchIds: [] });
-const site = app.get(ConfigService).getOrThrow<string>('SITE_URL');
+  .save({ email, role: 'admin', branchIds: [], workScreen: '/staff' });
+const link = app.get(StaffMailer, { strict: false }).linkOf(token);
 await app.close();
 console.log('Set the password with this private link, within 7 days:');
-console.log(new URL(`/activate#${token}`, site).href);
+console.log(link);
