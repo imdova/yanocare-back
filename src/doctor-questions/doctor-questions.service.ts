@@ -38,6 +38,8 @@ export interface AnswerResponse {
   answer: string;
   doctor: { slug: string; name: LocalizedText } | null;
   reviewedAt: string;
+  /** False when only the patient who asked may read it. */
+  isPublic: boolean;
 }
 
 export interface QuestionResponse {
@@ -223,6 +225,7 @@ export class DoctorQuestionsService implements OnModuleInit {
             }
           : null,
         reviewedAt: row.reviewedAt.toISOString(),
+        isPublic: row.isPublic,
       };
     });
   }
