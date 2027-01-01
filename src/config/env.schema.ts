@@ -34,8 +34,26 @@ export const envSchema = z
     AUTH_SECRET: secretKey,
     FILES_ENCRYPTION_KEY: secretKey,
     FILES_DIR: z.string().min(1).default('./data/files'),
-    SMS_PROVIDER: z.enum(['none', 'console']).default('none'),
+    SMS_PROVIDER: z.enum(['none', 'console', 'twilio']).default('none'),
+    TWILIO_ACCOUNT_SID: z.string().startsWith('AC').optional(),
+    TWILIO_KEY_SID: z.string().startsWith('SK').optional(),
+    TWILIO_KEY_SECRET: z.string().min(1).optional(),
+    TWILIO_SENDER: z.string().min(3).optional(),
   })
+  .refine(
+    (env) =>
+      env.SMS_PROVIDER !== 'twilio' ||
+      Boolean(
+        env.TWILIO_ACCOUNT_SID &&
+        env.TWILIO_KEY_SID &&
+        env.TWILIO_KEY_SECRET &&
+        env.TWILIO_SENDER,
+      ),
+    {
+      path: ['SMS_PROVIDER'],
+      message: 'Twilio needs its account, key, secret and sender',
+    },
+  )
   .refine(
     (env) => env.NODE_ENV !== 'production' || env.SMS_PROVIDER !== 'console',
     {
