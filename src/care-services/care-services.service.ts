@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Types } from 'mongoose';
 import { AreasService } from '../areas/areas.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
@@ -75,6 +76,23 @@ export class CareServicesService {
       bookable: false,
     }));
     if (!bookable) throw new ApiException('service_not_open');
+  }
+
+  async namesById(): Promise<
+    Map<string, { slug: string; name: LocalizedText }>
+  > {
+    return new Map(
+      (await this.services.list()).map(({ id, slug, nameAr, nameEn }) => [
+        id as string,
+        { slug, name: { ar: nameAr, en: nameEn } },
+      ]),
+    );
+  }
+
+  async idOf(slug: string): Promise<Types.ObjectId> {
+    const service = await this.services.findBySlug(slug);
+    if (!service) throw new ApiException('service_not_found');
+    return service._id;
   }
 
   /** Every service with its default state and the areas that differ. */
