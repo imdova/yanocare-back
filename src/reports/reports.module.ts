@@ -28,5 +28,6 @@ import { ReportsService } from './reports.service.js';
   ],
   controllers: [ReportsController],
   providers: [ReportsService],
+  exports: [ReportsService],
 })
 export class ReportsModule {}

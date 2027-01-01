@@ -58,7 +58,8 @@ npm run admin:add -- name@example.com
 | `GET /requests/:reference/bookings`                                         | The booked visits                                                                             |
 | `POST /requests/:reference/cancel`                                          | Cancel the request and its open visits                                                        |
 | `POST /bookings/:code/reschedule`, `/feedback`                              | Another day, and what happened at the visit                                                   |
-| `GET /staff/home`                                                           | What waits for each role, and today in numbers                                                |
+| `GET /staff/home`, `/tasks`, `POST /staff/search`                           | What waits for each role, today and the last week, and finding work by number or mobile       |
+| `/ops/service-interests/...`                                                | Who waits for a closed service, the demand by area, and the calls made                        |
 | `/ops/...`                                                                  | The operations team: the queue, prescriptions, items, questions and offers                    |
 | `/ops/price-lists/...`                                                      | Hours and prices of each branch, kept in an Excel file                                        |
 | `GET /catalogue/items/:slug/prices`                                         | The lowest and highest price today                                                            |

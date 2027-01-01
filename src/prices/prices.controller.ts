@@ -30,6 +30,7 @@ import {
 } from '../providers/branch.response.js';
 import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
+import { sheetType } from '../shared/excel.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import { PriceListOffersService } from './price-list-offers.service.js';
@@ -41,8 +42,6 @@ import {
   type PriceRange,
 } from './prices.service.js';
 
-const sheetType =
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PriceFile = () =>
   UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }),
