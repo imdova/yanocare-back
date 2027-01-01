@@ -69,6 +69,10 @@ export class Booking {
   @Prop({ type: Date })
   arrivedAt?: Date;
 
+  /** When the message of the evening before was sent. */
+  @Prop({ type: Date })
+  remindedAt?: Date;
+
   @Prop({ type: VisitFeedbackSchema })
   feedback?: VisitFeedback;
 

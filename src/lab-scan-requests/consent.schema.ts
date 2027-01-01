@@ -7,8 +7,9 @@ export class Consent {
   @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true })
   userId: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, required: true, ref: 'Patient' })
-  patientId: Types.ObjectId;
+  /** Empty for a question to a doctor, which names nobody. */
+  @Prop({ type: Types.ObjectId, ref: 'Patient' })
+  patientId?: Types.ObjectId;
 
   /** The request, appointment or order the patient agreed to send. */
   @Prop({ type: Types.ObjectId, required: true })

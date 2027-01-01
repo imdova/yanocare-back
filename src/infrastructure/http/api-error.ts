@@ -199,6 +199,13 @@ export const apiErrors = {
       en: 'Some rows need correcting before saving.',
     },
   },
+  order_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مش لاقيين الطلب ده.',
+      en: 'We could not find this order.',
+    },
+  },
   slot_taken: {
     status: HttpStatus.CONFLICT,
     message: {

@@ -10,7 +10,11 @@ import { OffersModule } from '../offers/offers.module.js';
 import { ProvidersModule } from '../providers/providers.module.js';
 import { BranchPrice, BranchPriceSchema } from './branch-price.schema.js';
 import { PriceListOffersService } from './price-list-offers.service.js';
-import { ItemPricesController, PricesController } from './prices.controller.js';
+import {
+  ItemPricesController,
+  PackagesController,
+  PricesController,
+} from './prices.controller.js';
 import { PricesService } from './prices.service.js';
 
 @Module({
@@ -27,7 +31,7 @@ import { PricesService } from './prices.service.js';
       { name: BranchPrice.name, schema: BranchPriceSchema },
     ]),
   ],
-  controllers: [ItemPricesController, PricesController],
+  controllers: [ItemPricesController, PackagesController, PricesController],
   providers: [PricesService, PriceListOffersService],
 })
 export class PricesModule {}

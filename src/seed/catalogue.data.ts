@@ -192,7 +192,10 @@ const needsSide = new Set([
 
 const toItem =
   (kind: CatalogueItem['kind']) =>
-  ([slug, nameAr, nameEn, synonyms]: Row): Omit<CatalogueItem, 'active'> => ({
+  ([slug, nameAr, nameEn, synonyms]: Row): Omit<
+    CatalogueItem,
+    'active' | 'includes'
+  > => ({
     slug,
     kind,
     nameAr,

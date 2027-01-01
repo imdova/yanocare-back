@@ -39,6 +39,15 @@ export interface PriceFileResult {
   problems: { row: number; slug: string; problem: RowProblem }[];
 }
 
+export interface PlacePrice {
+  branchId: string;
+  provider: LocalizedText;
+  branch: LocalizedText;
+  price: number;
+  /** In the place's words. Empty when there is none. */
+  preparation: string;
+}
+
 export interface PriceRange {
   places: number;
   from: number;
@@ -175,6 +184,35 @@ export class PricesService {
     };
   }
 
+  /** What each place charges for each of these items today, lowest first. */
+  async byPlace(slugs: string[]): Promise<Map<string, PlacePrice[]>> {
+    const rows = await this.fresh(slugs);
+    const open = await this.providers.listBranches({
+      _id: { $in: rows.map((row) => row.branchId) },
+      verified: true,
+    });
+    const places = new Map(
+      open.map((place) => [place.branch._id.toString(), place]),
+    );
+    const prices = new Map<string, PlacePrice[]>();
+    for (const row of rows.sort((a, b) => a.price - b.price)) {
+      const place = places.get(row.branchId.toString());
+      if (!place) continue;
+      const { provider, branch } = place;
+      prices.set(row.slug, [
+        ...(prices.get(row.slug) ?? []),
+        {
+          branchId: row.branchId.toString(),
+          provider: { ar: provider.nameAr, en: provider.nameEn },
+          branch: { ar: branch.nameAr, en: branch.nameEn },
+          price: row.price,
+          preparation: row.preparation,
+        },
+      ]);
+    }
+    return prices;
+  }
+
   private async compare(branchId: string, file: Buffer) {
     const { items, current } = await this.load(branchId);
     const names = new Map(items.map(({ slug, name }) => [slug, name]));
@@ -203,7 +241,7 @@ export class PricesService {
     const kind = itemKindOf[provider.type];
     if (!kind) throw new ApiException('branch_not_found');
     const [items, rows] = await Promise.all([
-      this.catalogue.list(kind),
+      this.catalogue.listOrderable(kind),
       this.prices.find({ branchId: branch._id, validTo: null }),
     ]);
     const current = new Map<string, SheetPrice>(

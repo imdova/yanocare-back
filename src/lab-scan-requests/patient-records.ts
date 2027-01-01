@@ -61,6 +61,17 @@ export class PatientRecords {
     return new Map(people.map((p) => [p._id.toString(), p.name]));
   }
 
+  /** For a form that can be sent twice without a transaction. */
+  async recordConsentOnce(
+    consent: Pick<Consent, 'userId' | 'requestId' | 'purpose' | 'textVersion'>,
+  ): Promise<void> {
+    await this.consents.updateOne(
+      consent,
+      { $setOnInsert: { givenAt: new Date() } },
+      { upsert: true },
+    );
+  }
+
   async recordConsents(
     about: Pick<Consent, 'userId' | 'patientId' | 'requestId'>,
     consents: Pick<Consent, 'purpose' | 'textVersion'>[],

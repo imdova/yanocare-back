@@ -24,6 +24,26 @@ const messages = {
     ar: 'يانو كير: المكان اقترح ميعاد تاني لحجزك. شوفه ورد عليه.',
     en: 'Yano Care: the provider offered another time. Please see it and answer.',
   },
+  order_priced: {
+    ar: 'يانو كير: الصيدلية ردت على طلبك. شوف السعر ووافق عليه.',
+    en: 'Yano Care: the pharmacy answered. See the price and accept it.',
+  },
+  order_on_the_way: {
+    ar: 'يانو كير: طلبك في الطريق.',
+    en: 'Yano Care: your order is on the way.',
+  },
+  quotes_ready: {
+    ar: 'يانو كير: عروض الأسعار المكتوبة جاهزة.',
+    en: 'Yano Care: your written quotes are ready.',
+  },
+  question_answered: {
+    ar: 'يانو كير: دكتور رد على سؤالك.',
+    en: 'Yano Care: a doctor answered your question.',
+  },
+  reminder: {
+    ar: 'يانو كير: فاكرك بميعادك بكرة. الميعاد والتحضير هنا.',
+    en: 'Yano Care: a reminder of your visit tomorrow. See the time and how to prepare.',
+  },
   appointment_declined: {
     ar: 'يانو كير: العيادة اعتذرت عن ميعادك. اختار ميعاد تاني من هنا.',
     en: 'Yano Care: the clinic cannot take your appointment. Choose another time here.',
