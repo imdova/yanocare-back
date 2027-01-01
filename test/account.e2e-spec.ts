@@ -66,7 +66,7 @@ describe('Account, catalogue and settings (e2e)', () => {
     await test.model(SignInCode).deleteMany({ mobile });
     const again = await clinic.patients.signIn(mobile);
     expect((await clinic.call(again, 'get', '/requests')).body).toEqual([]);
-    await clinic.call(clinic.staff, 'post', '/account/delete').expect(409);
+    await clinic.call(clinic.staff, 'post', '/account/delete').expect(401);
   });
 
   it('remembers searches that found nothing, without numbers', async () => {
@@ -130,6 +130,6 @@ describe('Account, catalogue and settings (e2e)', () => {
       action: 'area_changed',
       entity: 'badr closed',
     });
-    expect(body[0].mobile).toMatch(/^\+20/);
+    expect(body[0].email).toContain('@example.com');
   });
 });

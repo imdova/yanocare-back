@@ -17,8 +17,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
-import { StaffPasswordService } from '../auth/staff-password.service.js';
-import { UsersService } from '../auth/users.service.js';
+import { StaffAccountsService } from '../auth/staff-accounts.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import {
   toBranchResponse,
@@ -29,18 +28,27 @@ import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
   addBranchSchema,
   setStaffSchema,
-  staffMobileSchema,
+  staffEmailSchema,
   verifyBranchSchema,
   type AddBranch,
   type SetStaff,
-  type StaffMobile,
+  type StaffEmail,
   type VerifyBranch,
 } from './administration.schemas.js';
 
 export interface StaffResponse {
-  mobile: string;
+  email: string;
   role: string;
+  mobile: string | null;
+  mobileConfirmed: boolean;
+  /** Has not set a password yet. */
+  waiting: boolean;
   branchIds: string[];
+}
+
+export interface InviteLinkResponse {
+  /** Goes into the private link. Shown once, to the administrator. */
+  token: string;
 }
 
 /** Labs, scan centres, and who may work on the platform. */
@@ -51,8 +59,7 @@ export class AdministrationController {
   constructor(
     private readonly providers: ProvidersService,
     private readonly areas: AreasService,
-    private readonly users: UsersService,
-    private readonly passwords: StaffPasswordService,
+    private readonly accounts: StaffAccountsService,
     private readonly audit: AuditService,
   ) {}
 
@@ -101,47 +108,64 @@ export class AdministrationController {
 
   @Get('staff')
   async staff(): Promise<StaffResponse[]> {
-    return (await this.users.listStaff()).map((user) => ({
-      mobile: user.mobile,
+    return (await this.accounts.list()).map((user) => ({
+      email: user.email!,
       role: user.roles[0],
+      mobile: user.workMobile ?? null,
+      mobileConfirmed: Boolean(user.workMobileConfirmedAt),
+      waiting: Boolean(user.inviteExpiresAt),
       branchIds: user.branchIds.map(String),
     }));
   }
 
   @Put('staff')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Give a number a role, or take it back' })
+  @ApiOperation({ summary: 'Add a work account or change its role' })
   async setStaff(
     @CurrentUser() admin: UserDocument,
-    @Body({ schema: setStaffSchema }) { mobile, role, branchIds }: SetStaff,
-  ): Promise<void> {
-    // Nobody can lock themselves, and so everybody, out.
-    if (mobile === admin.mobile) throw new ApiException('own_access');
+    @Body({ schema: setStaffSchema }) { branchIds, ...details }: SetStaff,
+  ): Promise<InviteLinkResponse> {
+    this.refuseOwn(admin, details.email);
     const branches = await this.providers.listBranches({
       _id: { $in: branchIds },
     });
     if (branches.length !== branchIds.length) {
       throw new ApiException('branch_not_found');
     }
-    await this.users.setRole(
-      mobile,
-      role,
-      branchIds.map((id) => new Types.ObjectId(id)),
-    );
-    // A new role starts with a new password and a new sign-in.
-    await this.passwords.reset(mobile);
-    await this.audit.record(admin._id, 'staff_changed', mobile);
+    const token = await this.accounts.save({
+      ...details,
+      branchIds: branchIds.map((id) => new Types.ObjectId(id)),
+    });
+    await this.audit.record(admin._id, 'staff_changed', details.email);
+    return { token };
+  }
+
+  @Post('staff/remove')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Close a work account' })
+  async removeStaff(
+    @CurrentUser() admin: UserDocument,
+    @Body({ schema: staffEmailSchema }) { email }: StaffEmail,
+  ): Promise<void> {
+    this.refuseOwn(admin, email);
+    await this.accounts.remove(email);
+    await this.audit.record(admin._id, 'staff_changed', email);
   }
 
   @Post('staff/reset-password')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Let someone choose a new password' })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'A new link for someone to choose a password' })
   async resetPassword(
     @CurrentUser() admin: UserDocument,
-    @Body({ schema: staffMobileSchema }) { mobile }: StaffMobile,
-  ): Promise<void> {
-    if (mobile === admin.mobile) throw new ApiException('own_access');
-    await this.passwords.reset(mobile);
-    await this.audit.record(admin._id, 'password_reset', mobile);
+    @Body({ schema: staffEmailSchema }) { email }: StaffEmail,
+  ): Promise<InviteLinkResponse> {
+    this.refuseOwn(admin, email);
+    const token = await this.accounts.invite(email);
+    await this.audit.record(admin._id, 'password_reset', email);
+    return { token };
+  }
+
+  /** Nobody can lock themselves, and so everybody, out. */
+  private refuseOwn(admin: UserDocument, email: string): void {
+    if (email === admin.email) throw new ApiException('own_access');
   }
 }

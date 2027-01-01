@@ -19,6 +19,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AreasService } from '../areas/areas.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { UsersService } from '../auth/users.service.js';
@@ -105,7 +106,7 @@ function toResponse(request: QuoteRequestDocument): QuoteRequestResponse {
 }
 
 @Controller('quote-requests')
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class QuoteRequestsController {
   constructor(private readonly quotes: WrittenQuotesService) {}
 

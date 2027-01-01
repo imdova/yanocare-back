@@ -1,14 +1,20 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
+import { hashToken, newToken } from './secret-token.js';
 import { Session, type SessionDocument } from './session.schema.js';
 import { User, type UserDocument } from './user.schema.js';
 
-export const sessionLifetime = 30 * 24 * 60 * 60 * 1000;
+const hour = 60 * 60 * 1000;
+const patientLifetime = 30 * 24 * hour;
+/** People who see patient data give their password again every work day. */
+const staffLifetime = 12 * hour;
 
-/** Staff give their password again after this long. */
-const staffHours = 12 * 60 * 60 * 1000;
+export interface NewSession {
+  /** The secret for the cookie. Only its hash is stored. */
+  token: string;
+  lifetime: number;
+}
 
 export interface SignedIn {
   session: SessionDocument;
@@ -22,20 +28,22 @@ export class SessionsService {
     @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
-  /** Returns the secret for the cookie. Only its hash is stored. */
-  async start(user: UserDocument): Promise<string> {
-    const token = randomBytes(32).toString('base64url');
+  async start(user: UserDocument): Promise<NewSession> {
+    const token = newToken();
+    const lifetime = user.roles.includes('patient')
+      ? patientLifetime
+      : staffLifetime;
     await this.sessions.create({
-      tokenHash: hash(token),
+      tokenHash: hashToken(token),
       userId: user._id,
-      expiresAt: new Date(Date.now() + sessionLifetime),
+      expiresAt: new Date(Date.now() + lifetime),
     });
-    return token;
+    return { token, lifetime };
   }
 
   async find(token: string): Promise<SignedIn | null> {
     const session = await this.sessions.findOne({
-      tokenHash: hash(token),
+      tokenHash: hashToken(token),
       expiresAt: { $gt: new Date() },
     });
     const user =
@@ -44,21 +52,12 @@ export class SessionsService {
     return user ? { session, user } : null;
   }
 
-  async openStaffScreens(session: SessionDocument): Promise<void> {
-    session.staffUntil = new Date(Date.now() + staffHours);
-    await session.save();
-  }
-
   /** Ends every session of one person, on every device. */
   async endAll(userId: Types.ObjectId): Promise<void> {
     await this.sessions.deleteMany({ userId });
   }
 
   async end(token: string): Promise<void> {
-    await this.sessions.deleteOne({ tokenHash: hash(token) }).exec();
+    await this.sessions.deleteOne({ tokenHash: hashToken(token) }).exec();
   }
-}
-
-function hash(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
 }

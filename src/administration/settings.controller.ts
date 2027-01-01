@@ -101,12 +101,12 @@ export class SettingsController {
   @ApiOperation({ summary: 'Who opened or changed what' })
   async log(@Query('entity', { schema: entitySchema }) entity?: string) {
     const entries = await this.audit.list(entity);
-    const mobiles = await this.users.mobilesOf(
+    const emails = await this.users.emailsOf(
       entries.map(({ actorUserId }) => actorUserId),
     );
     return entries.map(({ actorUserId, ...entry }) => ({
       ...entry,
-      mobile: mobiles.get(actorUserId.toString()) ?? null,
+      email: emails.get(actorUserId.toString()) || null,
     }));
   }
 }

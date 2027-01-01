@@ -94,10 +94,8 @@ export class AccountService {
 
   /** Cannot be undone. Money totals stay, without a name or a number. */
   async erase(user: UserDocument): Promise<void> {
-    // A staff number belongs to the workplace. An administrator removes it.
-    if (!user.roles.every((role) => role === 'patient')) {
-      throw new ApiException('own_access');
-    }
+    const { mobile } = user;
+    if (!mobile) throw new ApiException('sign_in_required');
     for (const request of await this.records.allRequests(user._id)) {
       if (isOpen(request)) {
         await this.bookings.cancelRequest(user._id, request.reference);
@@ -105,8 +103,8 @@ export class AccountService {
     }
     await this.personalData.erase(user._id);
     await this.records.eraseIdentity(user._id);
-    await this.enquiries.forget(user.mobile);
-    await this.interests.forget(user.mobile);
+    await this.enquiries.forget(mobile);
+    await this.interests.forget(mobile);
     await this.users.forget(user._id);
     await this.sessions.endAll(user._id);
     await this.audit.record(user._id, 'account_deleted', user._id.toString());

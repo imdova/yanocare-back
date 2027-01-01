@@ -13,9 +13,13 @@ export type UserRole = (typeof userRoles)[number];
 
 @Schema({ timestamps: true })
 export class User {
-  /** E.164, always +20 */
-  @Prop({ type: String, required: true, unique: true })
-  mobile: string;
+  /** Patients sign in with it. E.164, always +20 */
+  @Prop({ type: String, unique: true, sparse: true })
+  mobile?: string;
+
+  /** Work accounts sign in with it. Lower case. */
+  @Prop({ type: String, unique: true, sparse: true })
+  email?: string;
 
   @Prop({ type: [String], required: true, enum: userRoles })
   roles: UserRole[];
@@ -29,7 +33,21 @@ export class User {
   })
   branchIds: Types.ObjectId[];
 
-  /** Staff only. Scrypt, with its own salt. Never read by default. */
+  /** Where a place gets messages about its visits. Never used to sign in. */
+  @Prop({ type: String })
+  workMobile?: string;
+
+  @Prop({ type: Date })
+  workMobileConfirmedAt?: Date;
+
+  /** SHA-256 of the private link that sets a password. */
+  @Prop({ type: String, unique: true, sparse: true, select: false })
+  inviteHash?: string;
+
+  @Prop({ type: Date })
+  inviteExpiresAt?: Date;
+
+  /** Work accounts only. Scrypt, with its own salt. Never read by default. */
   @Prop({ type: String, select: false })
   passwordHash?: string;
 

@@ -1,5 +1,5 @@
 import type { CookieOptions, Request, Response } from 'express';
-import { sessionLifetime } from './sessions.service.js';
+import type { NewSession } from './sessions.service.js';
 
 const name = 'yc_session';
 
@@ -16,8 +16,8 @@ export const sessionCookie = {
     const value: unknown = (request.cookies as Record<string, unknown>)[name];
     return typeof value === 'string' ? value : undefined;
   },
-  write(response: Response, token: string): void {
-    response.cookie(name, token, { ...options, maxAge: sessionLifetime });
+  write(response: Response, { token, lifetime }: NewSession): void {
+    response.cookie(name, token, { ...options, maxAge: lifetime });
   },
   clear(response: Response): void {
     response.clearCookie(name, options);

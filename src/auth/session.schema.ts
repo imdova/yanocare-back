@@ -13,10 +13,6 @@ export class Session {
   @Prop({ type: Date, required: true })
   expiresAt: Date;
 
-  /** Until when the staff screens stay open, after the password. */
-  @Prop({ type: Date })
-  staffUntil?: Date;
-
   createdAt: Date;
 }
 

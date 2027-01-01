@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { ApiException } from '../infrastructure/http/api-error.js';
-import { SessionsService } from './sessions.service.js';
+import { SessionsService, type NewSession } from './sessions.service.js';
 import { SignInCodeService } from './sign-in-code.service.js';
 import { User } from './user.schema.js';
 
@@ -18,8 +18,8 @@ export class AuthService {
     return this.codes.send(mobile);
   }
 
-  /** The first sign-in creates the account. Returns the session secret. */
-  async verifyCode(mobile: string, code: string): Promise<string> {
+  /** The first sign-in creates the account. */
+  async verifyCode(mobile: string, code: string): Promise<NewSession> {
     await this.codes.consume(mobile, code);
     const user = await this.users
       .findOneAndUpdate(

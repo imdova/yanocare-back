@@ -11,7 +11,7 @@ import {
 import { ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { SessionGuard } from '../auth/session.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import {
   bookingFeedbackSchema,
@@ -35,7 +35,7 @@ import {
 import { AppointmentsService } from './appointments.service.js';
 
 @Controller('appointments')
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class AppointmentsController {
   constructor(
     private readonly appointments: AppointmentsService,

@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { AreasService } from '../areas/areas.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
+import { PatientGuard } from '../auth/patient.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { UsersService } from '../auth/users.service.js';
@@ -76,7 +77,7 @@ async function placesOf(
 }
 
 @Controller('medicine-orders')
-@UseGuards(SessionGuard)
+@UseGuards(PatientGuard)
 export class MedicineOrdersController {
   constructor(
     private readonly orders: MedicineOrdersService,

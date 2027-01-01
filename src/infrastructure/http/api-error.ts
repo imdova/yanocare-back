@@ -129,25 +129,25 @@ export const apiErrors = {
       en: 'This is for the Yano Care team only.',
     },
   },
-  password_needed: {
+  work_account_needed: {
     status: HttpStatus.FORBIDDEN,
     message: {
-      ar: 'اكتب باسورد الشغل عشان تكمّل.',
-      en: 'Enter your work password to go on.',
+      ar: 'ادخل بإيميل الشغل الأول.',
+      en: 'Sign in with your work email first.',
     },
   },
-  password_wrong: {
+  staff_sign_in_failed: {
     status: HttpStatus.BAD_REQUEST,
     message: {
-      ar: 'الباسورد غلط. جرّب تاني.',
-      en: 'That password is not right. Try again.',
+      ar: 'الإيميل أو الباسورد غلط. بعد 5 محاولات غلط، الدخول بيقف ربع ساعة.',
+      en: 'The email or password is not right. After 5 wrong tries, sign-in stops for 15 minutes.',
     },
   },
-  password_locked: {
-    status: HttpStatus.TOO_MANY_REQUESTS,
+  invite_invalid: {
+    status: HttpStatus.BAD_REQUEST,
     message: {
-      ar: 'محاولات غلط كتير. جرّب بعد ربع ساعة.',
-      en: 'Too many wrong tries. Try again in 15 minutes.',
+      ar: 'الرابط ده انتهى أو اتستخدم. اطلب رابط جديد من اللي بعتهولك.',
+      en: 'This link has expired or was already used. Ask the person who sent it for a new one.',
     },
   },
   request_changed: {

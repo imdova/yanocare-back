@@ -13,27 +13,29 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import {
-  passwordSchema,
   sendCodeSchema,
   verifyCodeSchema,
-  type Password,
   type SendCode,
   type VerifyCode,
 } from './auth.schemas.js';
-import { CurrentSession, CurrentUser } from './current-user.decorator.js';
+import { CurrentUser } from './current-user.decorator.js';
 import { sessionCookie } from './session-cookie.js';
 import { SessionGuard } from './session.guard.js';
-import type { SessionDocument } from './session.schema.js';
 import { SessionsService } from './sessions.service.js';
-import { StaffPasswordService } from './staff-password.service.js';
-import type { UserDocument } from './user.schema.js';
+import type { UserDocument, UserRole } from './user.schema.js';
+
+export interface AccountResponse {
+  /** Patients have a mobile, and work accounts have an email. */
+  mobile: string | null;
+  email: string | null;
+  roles: UserRole[];
+}
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: SessionsService,
-    private readonly passwords: StaffPasswordService,
   ) {}
 
   @Post('code')
@@ -61,41 +63,12 @@ export class AuthController {
   @Get('me')
   @UseGuards(SessionGuard)
   @ApiOperation({ summary: 'The signed-in account' })
-  async me(
-    @CurrentUser() user: UserDocument,
-    @CurrentSession() session: SessionDocument,
-  ) {
+  me(@CurrentUser() user: UserDocument): AccountResponse {
     return {
-      mobile: user.mobile,
+      mobile: user.mobile ?? null,
+      email: user.email ?? null,
       roles: user.roles,
-      staffAccess: await this.passwords.accessOf(user, session),
     };
-  }
-
-  @Post('staff/password')
-  @HttpCode(204)
-  @UseGuards(SessionGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Staff choose their password the first time' })
-  createPassword(
-    @CurrentUser() user: UserDocument,
-    @CurrentSession() session: SessionDocument,
-    @Body({ schema: passwordSchema }) { password }: Password,
-  ): Promise<void> {
-    return this.passwords.create(user, session, password);
-  }
-
-  @Post('staff/open')
-  @HttpCode(204)
-  @UseGuards(SessionGuard)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @ApiOperation({ summary: 'Staff give their password, after the mobile code' })
-  openStaffScreens(
-    @CurrentUser() user: UserDocument,
-    @CurrentSession() session: SessionDocument,
-    @Body({ schema: passwordSchema }) { password }: Password,
-  ): Promise<void> {
-    return this.passwords.check(user, session, password);
   }
 
   @Post('sign-out')

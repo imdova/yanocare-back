@@ -34,7 +34,7 @@ describe('Sign-in, search and requests (e2e)', () => {
       expect(me.body).toEqual({
         mobile,
         roles: ['patient'],
-        staffAccess: 'none',
+        email: null,
       });
 
       await test

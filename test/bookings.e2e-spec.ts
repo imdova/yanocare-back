@@ -26,7 +26,7 @@ describe('Offers and bookings (e2e)', () => {
         clinic.offers(),
       )
       .expect(403);
-    expect(body.error.code).toBe('not_allowed');
+    expect(body.error.code).toBe('work_account_needed');
   });
 
   it('asks one question and takes the answer once', async () => {

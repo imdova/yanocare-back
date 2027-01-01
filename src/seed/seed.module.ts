@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppModule } from '../app.module.js';
+import { AuthModule } from '../auth/auth.module.js';
 import { Area, AreaSchema } from '../areas/area.schema.js';
 import {
   CareService,
@@ -16,6 +17,7 @@ import { SeedService } from './seed.service.js';
 @Module({
   imports: [
     AppModule,
+    AuthModule,
     MongooseModule.forFeature([
       { name: Area.name, schema: AreaSchema },
       { name: CareService.name, schema: CareServiceSchema },

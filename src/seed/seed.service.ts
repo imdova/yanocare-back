@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import { Area } from '../areas/area.schema.js';
+import { UsersService } from '../auth/users.service.js';
 import { CareService } from '../care-services/care-service.schema.js';
 import { CatalogueItem } from '../catalogue/catalogue-item.schema.js';
 import { areasData } from './areas.data.js';
@@ -21,10 +22,12 @@ export class SeedService {
     private readonly services: Model<CareService>,
     @InjectModel(CatalogueItem.name)
     private readonly catalogue: Model<CatalogueItem>,
+    private readonly users: UsersService,
   ) {}
 
   async run(): Promise<void> {
     await this.connection.syncIndexes();
+    await this.users.retireMobileStaff();
     await this.areas.bulkWrite(
       areasData.map(({ slug, ...area }, order) => ({
         updateOne: {

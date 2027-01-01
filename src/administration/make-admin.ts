@@ -1,18 +1,21 @@
+import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
-import { StaffPasswordService } from '../auth/staff-password.service.js';
-import { UsersService } from '../auth/users.service.js';
-import { mobileSchema } from '../shared/mobile.schema.js';
+import { StaffAccountsService } from '../auth/staff-accounts.service.js';
+import { emailSchema } from '../shared/email.schema.js';
 
 /**
- * Makes an administrator: npm run admin:add -- 01012345678
+ * Makes an administrator: npm run admin:add -- name@example.com
  * Run it again when the only administrator forgets the password.
  */
-const mobile = mobileSchema.parse(process.argv[2]);
+const email = emailSchema.parse(process.argv[2]);
 const app = await NestFactory.createApplicationContext(AppModule, {
   logger: ['error'],
 });
-await app.get(UsersService, { strict: false }).setRole(mobile, 'admin');
-await app.get(StaffPasswordService, { strict: false }).reset(mobile);
+const token = await app
+  .get(StaffAccountsService, { strict: false })
+  .save({ email, role: 'admin', branchIds: [] });
+const site = app.get(ConfigService).getOrThrow<string>('SITE_URL');
 await app.close();
-console.log('Done. This number can now sign in at /staff');
+console.log('Set the password with this private link, within 7 days:');
+console.log(new URL(`/activate#${token}`, site).href);
