@@ -1,7 +1,13 @@
 import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import type { ClientSession, Connection, Model, Types } from 'mongoose';
+import type {
+  ClientSession,
+  Connection,
+  Model,
+  QueryFilter,
+  Types,
+} from 'mongoose';
 import { Attachment, type AttachmentDocument } from './attachment.schema.js';
 import type { Consent } from './consent.schema.js';
 import { PatientRecords } from './patient-records.js';
@@ -39,6 +45,8 @@ export interface NewLabScanRequest {
     | 'createdAt'
     | 'clarifications'
     | 'revision'
+    | 'ownerUserId'
+    | 'dueAt'
   >;
   attachments: Omit<Attachment, 'requestId'>[];
   consents: Pick<Consent, 'purpose' | 'textVersion'>[];
@@ -84,11 +92,12 @@ export class LabScanRequestsRepository {
   listByStatus(
     statuses: RequestStatus[],
     order: 1 | -1,
+    owner: QueryFilter<LabScanRequest> = {},
   ): Promise<LabScanRequestDocument[]> {
     return this.requests
-      .find({ status: { $in: statuses } })
+      .find({ status: { $in: statuses }, ...owner })
       .sort({ statusSince: order })
-      .limit(100)
+      .limit(200)
       .exec();
   }
 
@@ -130,6 +139,10 @@ export class LabScanRequestsRepository {
 
   findByReference(reference: string): Promise<LabScanRequestDocument | null> {
     return this.requests.findOne({ reference }).exec();
+  }
+
+  listStatusEvents(requestId: Types.ObjectId): Promise<StatusEvent[]> {
+    return this.statusEvents.find({ requestId }).sort({ at: 1, _id: 1 }).lean();
   }
 
   listAttachments(requestId: Types.ObjectId): Promise<AttachmentDocument[]> {

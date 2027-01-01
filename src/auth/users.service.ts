@@ -48,6 +48,23 @@ export class UsersService {
     };
   }
 
+  /** Colleagues who can follow a patient's request. */
+  async followers(): Promise<{ id: string; name: string }[]> {
+    const users = await this.users
+      .find({
+        roles: { $in: ['operations', 'admin'] },
+        active: true,
+        passwordHash: { $exists: true },
+      })
+      .select('name email')
+      .sort({ name: 1, email: 1 })
+      .lean();
+    return users.map(({ _id, name, email }) => ({
+      id: _id.toString(),
+      name: name ?? email ?? '',
+    }));
+  }
+
   async rename(userId: Types.ObjectId, name: string): Promise<void> {
     await this.users.updateOne({ _id: userId }, { name });
   }

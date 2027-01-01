@@ -39,11 +39,14 @@ import {
   type QueueResponse,
   type RequestFileResponse,
 } from './request-queue.service.js';
+import { RequestTeamService } from './request-team.service.js';
 import {
   askQuestionSchema,
+  ownerFilterSchema,
   queueGroupSchema,
   setItemsSchema,
   type AskQuestion,
+  type OwnerFilter,
   type QueueGroup,
   type SetItems,
 } from './operations.schemas.js';
@@ -59,22 +62,26 @@ export class OperationsController {
     private readonly review: RequestReviewService,
     private readonly offers: OffersService,
     private readonly notifier: PatientNotifier,
+    private readonly team: RequestTeamService,
   ) {}
 
   @Get('requests')
   @ApiOperation({ summary: 'Requests by who has the next step' })
   list(
+    @CurrentUser() user: UserDocument,
     @Query('group', { schema: queueGroupSchema }) group: QueueGroup,
+    @Query('owner', { schema: ownerFilterSchema }) owner: OwnerFilter,
   ): Promise<QueueResponse> {
-    return this.queue.list(group);
+    return this.queue.list(user._id, group, owner);
   }
 
   @Get('requests/:reference')
   @ApiOperation({ summary: 'Everything about one request' })
   get(
+    @CurrentUser() user: UserDocument,
     @Param('reference', { schema: referenceSchema }) reference: string,
   ): Promise<RequestFileResponse> {
-    return this.queue.get(reference);
+    return this.queue.get(user._id, reference);
   }
 
   @Get('campaigns')
@@ -108,12 +115,13 @@ export class OperationsController {
   @Put('requests/:reference/items')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Save the items read from the prescription' })
-  setItems(
+  async setItems(
     @CurrentUser() user: UserDocument,
     @Param('reference', { schema: referenceSchema }) reference: string,
     @Body({ schema: setItemsSchema }) { items }: SetItems,
   ): Promise<void> {
-    return this.review.setItems(user._id, reference, items);
+    await this.review.setItems(user._id, reference, items);
+    await this.team.takeIfFree(user._id, reference);
   }
 
   @Post('requests/:reference/question')
@@ -125,6 +133,7 @@ export class OperationsController {
     @Body({ schema: askQuestionSchema }) { question }: AskQuestion,
   ): Promise<void> {
     const request = await this.review.ask(user._id, reference, question);
+    await this.team.takeIfFree(user._id, reference);
     await this.notifier.notify(request, 'question');
   }
 
@@ -135,6 +144,8 @@ export class OperationsController {
     @Param('reference', { schema: referenceSchema }) reference: string,
     @Body({ schema: sendOffersSchema }) input: SendOffers,
   ): Promise<OffersResponse> {
-    return toOffersResponse(await this.offers.send(user._id, reference, input));
+    const quote = await this.offers.send(user._id, reference, input);
+    await this.team.takeIfFree(user._id, reference);
+    return toOffersResponse(quote);
   }
 }

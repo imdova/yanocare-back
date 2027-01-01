@@ -52,6 +52,10 @@ const messages = {
     ar: 'يانو كير: العيادة لغت ميعادك. التفاصيل هنا.',
     en: 'Yano Care: the clinic cancelled your appointment. See the details here.',
   },
+  closed: {
+    ar: 'يانو كير: طلبك اتقفل. التفاصيل هنا.',
+    en: 'Yano Care: your request was closed. See the details here.',
+  },
   declined: {
     ar: 'يانو كير: المكان اعتذر عن ميعادك. بندورلك على مكان تاني.',
     en: 'Yano Care: the provider cannot take your visit. We are looking for another one.',

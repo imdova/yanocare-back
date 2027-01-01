@@ -79,6 +79,14 @@ export class LabScanRequest {
   @Prop({ type: Date, required: true })
   statusSince: Date;
 
+  /** The colleague who follows it. Empty until someone takes it. */
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  ownerUserId?: Types.ObjectId;
+
+  /** Chosen by the team for the current step, instead of the usual time. */
+  @Prop({ type: Date })
+  dueAt?: Date;
+
   @Prop({ type: [ClarificationSchema], required: true, default: [] })
   clarifications: Clarification[];
 
