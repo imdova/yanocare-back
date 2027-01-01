@@ -39,6 +39,12 @@ export const envSchema = z
     TWILIO_KEY_SID: z.string().startsWith('SK').optional(),
     TWILIO_KEY_SECRET: z.string().min(1).optional(),
     TWILIO_SENDER: z.string().min(3).optional(),
+    /** Comma separated, as +2010.... When set, no other number gets a message. */
+    SMS_TEST_NUMBERS: z
+      .string()
+      .regex(/^\+201\d{9}(,\+201\d{9})*$/)
+      .transform((numbers) => numbers.split(','))
+      .optional(),
   })
   .refine(
     (env) =>
