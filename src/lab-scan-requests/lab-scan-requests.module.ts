@@ -15,6 +15,9 @@ import { LabScanRequestsController } from './lab-scan-requests.controller.js';
 import { LabScanRequestsRepository } from './lab-scan-requests.repository.js';
 import { LabScanRequestsService } from './lab-scan-requests.service.js';
 import { Patient, PatientSchema } from './patient.schema.js';
+import { RequestReviewService } from './request-review.service.js';
+import { RequestWorkflow } from './request-workflow.js';
+import { RequestedItemsService } from './requested-items.service.js';
 import { StatusEvent, StatusEventSchema } from './status-event.schema.js';
 
 @Module({
@@ -33,6 +36,13 @@ import { StatusEvent, StatusEventSchema } from './status-event.schema.js';
     ]),
   ],
   controllers: [LabScanRequestsController],
-  providers: [LabScanRequestsService, LabScanRequestsRepository],
+  providers: [
+    LabScanRequestsService,
+    LabScanRequestsRepository,
+    RequestedItemsService,
+    RequestReviewService,
+    RequestWorkflow,
+  ],
+  exports: [LabScanRequestsService, RequestReviewService, RequestWorkflow],
 })
 export class LabScanRequestsModule {}

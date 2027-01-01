@@ -39,6 +39,14 @@ With `SMS_PROVIDER=console`, sign-in codes are printed in the API log. Productio
 | `GET /auth/me`, `POST /auth/sign-out` | The signed-in person |
 | `POST /requests` | Send a test and scan request, with up to 5 prescription files |
 | `GET /requests`, `GET /requests/:reference` | The patient's own requests |
+| `POST /requests/:reference/answer` | Answer a question about the prescription |
+| `GET /requests/:reference/offers` | Up to three offers |
+| `POST /requests/:reference/offers/:offerId/accept` | Choose an offer |
+| `POST /requests/:reference/offers/refresh` | Ask for new prices |
+| `GET /requests/:reference/bookings` | The booked visits |
+| `POST /requests/:reference/cancel` | Cancel the request and its open visits |
+| `POST /bookings/:code/reschedule`, `/feedback` | Another day, and what happened at the visit |
+| `/ops/...` | The operations team: items, questions, offers, and the answers of labs and scan centres |
 
 Every error has the same shape: `{ error: { code, message: { ar, en }, fields } }`.
 
@@ -52,6 +60,12 @@ src/
   catalogue/           Tests and scans, and their search
   auth/                Sign-in codes, sessions and roles
   lab-scan-requests/   Patient requests, consents and prescriptions
+  providers/           Labs, scan centres and their branches
+  offers/              Offers, their comparison and the patient's choice
+  bookings/            Visits, from waiting to completed
+  visits/              The visit that an offer and a booking share
+  operations/          Routes for the operations team
+  notifications/       Messages to patients
   sms/                 The text-message sender
   shared/              Small rules used by several areas
   infrastructure/      Database, private files, rate limits and the error format
@@ -64,6 +78,10 @@ src/
 - Controllers handle HTTP only. Rules live in services, and queries in repositories.
 - A hidden or internal service answers exactly like one that does not exist.
 - New cities, areas and service states are data, not code.
+- Every change to a request goes through `RequestWorkflow.change`, which runs changes one at a time and records them.
+- A request is confirmed only when every place has agreed to its items, price and time.
+- Money is stored as whole piastres.
+- Only verified branches can be offered.
 - Prescriptions are encrypted before they are saved. Losing `FILES_ENCRYPTION_KEY` loses them.
 - Never log names, mobile numbers or health data.
 - Deployed behind Nginx, set `TRUST_PROXY_HOPS=1`, or every visitor shares one rate limit.

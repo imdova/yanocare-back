@@ -16,7 +16,13 @@ export interface NewLabScanRequest {
   patient: Pick<Patient, 'name' | 'relation'>;
   request: Omit<
     LabScanRequest,
-    'reference' | 'userId' | 'patientId' | 'status' | 'createdAt'
+    | 'reference'
+    | 'userId'
+    | 'patientId'
+    | 'status'
+    | 'createdAt'
+    | 'clarifications'
+    | 'revision'
   >;
   attachments: Omit<Attachment, 'requestId'>[];
   consents: Pick<Consent, 'purpose' | 'textVersion'>[];

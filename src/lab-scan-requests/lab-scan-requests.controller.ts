@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   UploadedFiles,
@@ -19,8 +21,10 @@ import {
   type LabScanRequestResponse,
 } from './lab-scan-request.response.js';
 import {
+  answerSchema,
   createLabScanRequestSchema,
   referenceSchema,
+  type Answer,
   type CreateLabScanRequest,
 } from './lab-scan-requests.schemas.js';
 import { LabScanRequestsService } from './lab-scan-requests.service.js';
@@ -28,12 +32,16 @@ import {
   maxPrescriptionBytes,
   maxPrescriptionFiles,
 } from './prescription-file.js';
+import { RequestReviewService } from './request-review.service.js';
 
 /** The guard runs before the files are read, so strangers cannot upload. */
 @Controller('requests')
 @UseGuards(SessionGuard)
 export class LabScanRequestsController {
-  constructor(private readonly requests: LabScanRequestsService) {}
+  constructor(
+    private readonly requests: LabScanRequestsService,
+    private readonly review: RequestReviewService,
+  ) {}
 
   @Post()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -76,5 +84,16 @@ export class LabScanRequestsController {
     return toLabScanRequestResponse(
       await this.requests.get(user._id, reference),
     );
+  }
+
+  @Post(':reference/answer')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Answer the question about my prescription' })
+  answer(
+    @CurrentUser() user: UserDocument,
+    @Param('reference', { schema: referenceSchema }) reference: string,
+    @Body({ schema: answerSchema }) { answer }: Answer,
+  ): Promise<void> {
+    return this.review.answer(user._id, reference, answer);
   }
 }

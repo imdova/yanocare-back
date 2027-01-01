@@ -122,6 +122,62 @@ export const apiErrors = {
       en: 'The file is over 10 MB.',
     },
   },
+  not_allowed: {
+    status: HttpStatus.FORBIDDEN,
+    message: {
+      ar: 'الصفحة دي لفريق يانو كير بس.',
+      en: 'This is for the Yano Care team only.',
+    },
+  },
+  request_changed: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'حالة الطلب اتغيرت. حدّث الصفحة وشوف آخر وضع.',
+      en: 'This request has changed. Refresh the page to see where it stands.',
+    },
+  },
+  offers_not_ready: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مفيش عروض متاحة للطلب ده دلوقتي.',
+      en: 'There are no offers for this request right now.',
+    },
+  },
+  offers_expired: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'العروض دي انتهت. اطلب أسعار جديدة.',
+      en: 'These offers have expired. Ask for new prices.',
+    },
+  },
+  offer_items_mismatch: {
+    status: HttpStatus.BAD_REQUEST,
+    message: {
+      ar: 'العرض لازم يغطي كل بنود الطلب، وكل بند في المكان المناسب ليه.',
+      en: 'The offer must cover every item in the request, each at the right kind of place.',
+    },
+  },
+  branch_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'الفرع ده مش موجود أو ترخيصه لسه ما اتراجعش.',
+      en: 'This branch does not exist, or its licence is not verified yet.',
+    },
+  },
+  slot_invalid: {
+    status: HttpStatus.BAD_REQUEST,
+    message: {
+      ar: 'الميعاد ده مش مناسب. راجع اليوم والساعة.',
+      en: 'This time does not fit. Check the day and the hour.',
+    },
+  },
+  booking_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مش لاقيين الحجز ده.',
+      en: 'We could not find this booking.',
+    },
+  },
   too_many_requests: {
     status: HttpStatus.TOO_MANY_REQUESTS,
     message: {

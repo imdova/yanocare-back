@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { SignInCode } from '../src/auth/sign-in-code.schema.js';
 import { AreaServiceState } from '../src/care-services/area-service-state.schema.js';
@@ -8,59 +7,23 @@ import { Attachment } from '../src/lab-scan-requests/attachment.schema.js';
 import { Consent } from '../src/lab-scan-requests/consent.schema.js';
 import { LabScanRequest } from '../src/lab-scan-requests/lab-scan-request.schema.js';
 import { StatusEvent } from '../src/lab-scan-requests/status-event.schema.js';
+import { Patients, photo, requestForm } from './patient.js';
 import { startTestApp, type TestApp } from './test-app.js';
-
-const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
 describe('Sign-in, search and requests (e2e)', () => {
   let test: TestApp;
-  let nextNumber = 10_000_000;
-
-  const newMobile = () => `+2010${nextNumber++}`;
-  const sendCode = (mobile: string) =>
-    test.http().post('/api/v1/auth/code').send({ mobile });
-  const verify = (mobile: string, code: string) =>
-    test.http().post('/api/v1/auth/verify').send({ mobile, code });
-
-  async function signIn(mobile = newMobile()): Promise<string> {
-    await sendCode(mobile).expect(204);
-    const response = await verify(mobile, test.sms.codeFor(mobile)).expect(204);
-    return response.headers['set-cookie'][0];
-  }
-
-  const form = (changes: object = {}) => ({
-    submissionId: randomUUID(),
-    items: [
-      { slug: 'cbc' },
-      { slug: 'vitamin-d' },
-      { slug: 'knee-mri', side: 'right' },
-    ],
-    area: 'maadi',
-    patient: { relation: 'self', name: 'مريض تجريبي' },
-    healthConsent: true,
-    termsConsent: true,
-    ...changes,
-  });
-
-  function submit(cookie: string, body: object, photos: Buffer[] = []) {
-    const call = test
-      .http()
-      .post('/api/v1/requests')
-      .set('Cookie', cookie)
-      .field('request', JSON.stringify(body));
-    photos.forEach((content, i) => call.attach('photos', content, `${i}.jpg`));
-    return call;
-  }
+  let patients: Patients;
 
   beforeAll(async () => {
     test = await startTestApp('requests');
+    patients = new Patients(test);
   });
   afterAll(() => test.close());
 
   describe('sign-in', () => {
     it('signs in with a code, then out again', async () => {
-      const mobile = newMobile();
-      const cookie = await signIn(mobile);
+      const mobile = patients.newMobile();
+      const cookie = await patients.signIn(mobile);
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/SameSite=Lax/);
       const me = await test
@@ -83,21 +46,21 @@ describe('Sign-in, search and requests (e2e)', () => {
     });
 
     it('accepts each code once', async () => {
-      const mobile = newMobile();
-      await signIn(mobile);
-      const { body } = await verify(mobile, test.sms.codeFor(mobile)).expect(
-        400,
-      );
+      const mobile = patients.newMobile();
+      await patients.signIn(mobile);
+      const { body } = await patients
+        .verify(mobile, test.sms.codeFor(mobile))
+        .expect(400);
       expect(body.error.code).toBe('code_expired');
     });
 
     it('creates one session when the same code arrives twice at once', async () => {
-      const mobile = newMobile();
-      await sendCode(mobile).expect(204);
+      const mobile = patients.newMobile();
+      await patients.sendCode(mobile).expect(204);
       const code = test.sms.codeFor(mobile);
       const results = await Promise.all([
-        verify(mobile, code),
-        verify(mobile, code),
+        patients.verify(mobile, code),
+        patients.verify(mobile, code),
       ]);
       expect(results.map((r) => r.status).sort((x, y) => x - y)).toEqual([
         204, 400,
@@ -105,30 +68,30 @@ describe('Sign-in, search and requests (e2e)', () => {
     });
 
     it('stops accepting a code after five wrong tries', async () => {
-      const mobile = newMobile();
-      await sendCode(mobile).expect(204);
+      const mobile = patients.newMobile();
+      await patients.sendCode(mobile).expect(204);
       const code = test.sms.codeFor(mobile);
       const wrong = code === '000000' ? '000001' : '000000';
       for (let i = 0; i < 5; i++) {
-        const { body } = await verify(mobile, wrong).expect(400);
+        const { body } = await patients.verify(mobile, wrong).expect(400);
         expect(body.error.code).toBe('code_invalid');
       }
-      const { body } = await verify(mobile, code).expect(400);
+      const { body } = await patients.verify(mobile, code).expect(400);
       expect(body.error.code).toBe('code_expired');
     });
 
     it('waits a minute between codes and sends at most five an hour', async () => {
-      const mobile = newMobile();
+      const mobile = patients.newMobile();
       const codes = test.model(SignInCode);
       for (let i = 0; i < 5; i++) {
-        await sendCode(mobile).expect(204);
-        const { body } = await sendCode(mobile).expect(429);
+        await patients.sendCode(mobile).expect(204);
+        const { body } = await patients.sendCode(mobile).expect(429);
         expect(body.error.code).toBe('code_sent_recently');
         await codes.updateOne({ mobile }, { sentAt: new Date(0) });
       }
-      await sendCode(mobile).expect(429);
+      await patients.sendCode(mobile).expect(429);
       await codes.updateOne({ mobile }, { windowStartedAt: new Date(0) });
-      await sendCode(mobile).expect(204);
+      await patients.sendCode(mobile).expect(204);
     });
   });
 
@@ -163,8 +126,10 @@ describe('Sign-in, search and requests (e2e)', () => {
 
   describe('requests', () => {
     it('holds tests, a scan and the prescription in one request', async () => {
-      const cookie = await signIn();
-      const { body } = await submit(cookie, form(), [photo, photo]).expect(201);
+      const cookie = await patients.signIn();
+      const { body } = await patients
+        .submit(cookie, requestForm(), [photo, photo])
+        .expect(201);
       expect(body).toMatchObject({
         reference: expect.stringMatching(/^YC-\d{6}$/),
         status: 'submitted',
@@ -195,17 +160,19 @@ describe('Sign-in, search and requests (e2e)', () => {
     });
 
     it('accepts a photo alone', async () => {
-      await submit(await signIn(), form({ items: [] }), [photo]).expect(201);
+      await patients
+        .submit(await patients.signIn(), requestForm({ items: [] }), [photo])
+        .expect(201);
     });
 
     it('creates one request when the same form is sent twice, even at once', async () => {
-      const cookie = await signIn();
-      const body = form();
+      const cookie = await patients.signIn();
+      const body = requestForm();
       const [a, b] = await Promise.all([
-        submit(cookie, body, [photo]),
-        submit(cookie, body, [photo]),
+        patients.submit(cookie, body, [photo]),
+        patients.submit(cookie, body, [photo]),
       ]);
-      const again = await submit(cookie, body, [photo]).expect(201);
+      const again = await patients.submit(cookie, body, [photo]).expect(201);
       expect([a.status, b.status]).toEqual([201, 201]);
       expect(a.body.reference).toBe(b.body.reference);
       expect(again.body.reference).toBe(a.body.reference);
@@ -218,12 +185,14 @@ describe('Sign-in, search and requests (e2e)', () => {
     });
 
     it('never shows a request to another person', async () => {
-      const { body } = await submit(await signIn(), form()).expect(201);
+      const { body } = await patients
+        .submit(await patients.signIn(), requestForm())
+        .expect(201);
       const path = `/api/v1/requests/${body.reference}`;
       const other = await test
         .http()
         .get(path)
-        .set('Cookie', await signIn())
+        .set('Cookie', await patients.signIn())
         .expect(404);
       expect(other.body.error.code).toBe('request_not_found');
       await test.http().get(path).expect(401);
@@ -240,23 +209,30 @@ describe('Sign-in, search and requests (e2e)', () => {
       ['no health consent', { healthConsent: false }, 'validation_failed'],
       ['a past day', { preferredDate: '2020-01-01' }, 'validation_failed'],
     ])('refuses %s', async (_, changes, code) => {
-      const { body } = await submit(await signIn(), form(changes));
+      const { body } = await patients.submit(
+        await patients.signIn(),
+        requestForm(changes),
+      );
       expect(body.error.code).toBe(code);
     });
 
     it('refuses a file that only pretends to be a photo, and keeps nothing', async () => {
       const before = await readdir(test.filesDir);
-      const { body } = await submit(await signIn(), form(), [
-        photo,
-        Buffer.from('<script>'),
-      ]).expect(400);
+      const { body } = await patients
+        .submit(await patients.signIn(), requestForm(), [
+          photo,
+          Buffer.from('<script>'),
+        ])
+        .expect(400);
       expect(body.error.code).toBe('file_invalid');
       expect(await readdir(test.filesDir)).toEqual(before);
     });
 
     it('refuses a file over 10 MB', async () => {
       const big = Buffer.concat([photo, Buffer.alloc(10 * 1024 * 1024)]);
-      const { body } = await submit(await signIn(), form(), [big]).expect(413);
+      const { body } = await patients
+        .submit(await patients.signIn(), requestForm(), [big])
+        .expect(413);
       expect(body.error.code).toBe('file_too_large');
     });
 
@@ -271,15 +247,17 @@ describe('Sign-in, search and requests (e2e)', () => {
         areaId: area._id,
         state: 'listed',
       });
-      const cookie = await signIn();
-      const { body } = await submit(cookie, form({ area: 'helwan' })).expect(
-        409,
-      );
+      const cookie = await patients.signIn();
+      const { body } = await patients
+        .submit(cookie, requestForm({ area: 'helwan' }))
+        .expect(409);
       expect(body.error.code).toBe('service_not_open');
-      await submit(
-        cookie,
-        form({ area: 'helwan', items: [{ slug: 'cbc' }] }),
-      ).expect(201);
+      await patients
+        .submit(
+          cookie,
+          requestForm({ area: 'helwan', items: [{ slug: 'cbc' }] }),
+        )
+        .expect(201);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { isBookableDate } from './preferred-date.js';
+import { isBookableDate } from './cairo-date.js';
 
 describe('isBookableDate', () => {
   // 23:30 UTC on 1 January is already 2 January in Cairo.
