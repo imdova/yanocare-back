@@ -20,6 +20,7 @@ export const auditActions = [
   'quote_file_viewed',
   'interests_exported',
   'patient_searched',
+  'patient_file_opened',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

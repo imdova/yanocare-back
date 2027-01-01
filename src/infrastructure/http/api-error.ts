@@ -164,6 +164,13 @@ export const apiErrors = {
       en: 'This request has changed. Refresh the page to see where it stands.',
     },
   },
+  reason_needed: {
+    status: HttpStatus.FORBIDDEN,
+    message: {
+      ar: 'اكتب ليه بتفتح الملف الأول.',
+      en: 'Say why you are opening this file first.',
+    },
+  },
   request_taken: {
     status: HttpStatus.CONFLICT,
     message: {
