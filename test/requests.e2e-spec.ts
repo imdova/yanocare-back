@@ -31,7 +31,11 @@ describe('Sign-in, search and requests (e2e)', () => {
         .get('/api/v1/auth/me')
         .set('Cookie', cookie)
         .expect(200);
-      expect(me.body).toEqual({ mobile, roles: ['patient'] });
+      expect(me.body).toEqual({
+        mobile,
+        roles: ['patient'],
+        staffAccess: 'none',
+      });
 
       await test
         .http()

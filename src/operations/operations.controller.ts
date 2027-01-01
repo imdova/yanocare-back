@@ -17,6 +17,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
+import type { CampaignCount } from '../lab-scan-requests/lab-scan-requests.repository.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import { RequestReviewService } from '../lab-scan-requests/request-review.service.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
@@ -73,6 +74,12 @@ export class OperationsController {
     @Param('reference', { schema: referenceSchema }) reference: string,
   ): Promise<RequestFileResponse> {
     return this.queue.get(reference);
+  }
+
+  @Get('campaigns')
+  @ApiOperation({ summary: 'What each advert brought' })
+  campaigns(): Promise<CampaignCount[]> {
+    return this.queue.campaigns();
   }
 
   @Get('attachments/:id')

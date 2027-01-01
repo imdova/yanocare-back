@@ -11,7 +11,10 @@ import type { UserRole } from './user.schema.js';
 
 const rolesKey = 'roles';
 
-/** Any one of these roles is enough. Use it with `SessionGuard, RolesGuard`. */
+/**
+ * Any one of these roles is enough, together with the staff password.
+ * Use it with `SessionGuard, RolesGuard`.
+ */
 export const Roles = (...roles: UserRole[]) => SetMetadata(rolesKey, roles);
 
 @Injectable()
@@ -23,10 +26,15 @@ export class RolesGuard implements CanActivate {
       rolesKey,
       [context.getHandler(), context.getClass()],
     );
-    const { user } = context.switchToHttp().getRequest<SignedInRequest>();
+    const { user, session } = context
+      .switchToHttp()
+      .getRequest<SignedInRequest>();
     // A route that names no role stays closed.
     if (!allowed?.some((role) => user.roles.includes(role))) {
       throw new ApiException('not_allowed');
+    }
+    if (!session.staffUntil || session.staffUntil <= new Date()) {
+      throw new ApiException('password_needed');
     }
     return true;
   }

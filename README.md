@@ -42,6 +42,7 @@ npm run admin:add -- 01012345678
 | `GET /catalogue/search?q=` | Tests and scans by Arabic or English name |
 | `GET /catalogue/items/:slug` | One test or scan |
 | `POST /auth/code`, `POST /auth/verify` | Sign in with a code sent to the mobile |
+| `POST /auth/staff/password`, `POST /auth/staff/open` | The staff password, the first time and after that |
 | `GET /auth/me`, `POST /auth/sign-out` | The signed-in person |
 | `POST /requests` | Send a test and scan request, with up to 5 prescription files |
 | `GET /requests`, `GET /requests/:reference` | The patient's own requests |
@@ -92,6 +93,7 @@ src/
 - A request is confirmed only when every place has agreed to its items, price and time.
 - Money is stored as whole piastres.
 - A place learns the patient's name, and the address of a home visit, only after it confirms.
+- Staff routes need a mobile code and a password. The password lasts 12 hours per device, and five wrong tries lock it for 15 minutes.
 - Every view of a prescription is written in the audit log first.
 - Only verified branches can be offered.
 - Prescriptions are encrypted before they are saved. Losing `FILES_ENCRYPTION_KEY` loses them.

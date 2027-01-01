@@ -11,6 +11,8 @@ export const inDays = (days: number) =>
 export const labSlot = inDays(2);
 export const scanSlot = inDays(3);
 
+export const staffPassword = 'a test phrase';
+
 /** A lab, a scan centre, staff, and a patient's way from request to booking. */
 export class Clinic {
   readonly patients: Patients;
@@ -46,6 +48,9 @@ export class Clinic {
     await this.test
       .model(User)
       .updateOne({ mobile }, { roles: [role], branchIds });
+    await this.call(cookie, 'post', '/auth/staff/password', {
+      password: staffPassword,
+    }).expect(204);
     return { mobile, cookie };
   }
 

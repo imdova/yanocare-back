@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { Types } from 'mongoose';
+import { Types, type HydratedDocument } from 'mongoose';
 
 @Schema({ timestamps: true })
 export class Session {
@@ -12,7 +12,14 @@ export class Session {
 
   @Prop({ type: Date, required: true })
   expiresAt: Date;
+
+  /** Until when the staff screens stay open, after the password. */
+  @Prop({ type: Date })
+  staffUntil?: Date;
+
+  createdAt: Date;
 }
 
+export type SessionDocument = HydratedDocument<Session>;
 export const SessionSchema = SchemaFactory.createForClass(Session);
 SessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });

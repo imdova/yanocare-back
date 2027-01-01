@@ -49,6 +49,11 @@ const requestSchema = z
       name: z.string().trim().min(2).max(80),
     }),
     locale: z.enum(['ar', 'en']).default('ar'),
+    /** From the address of the advert, such as "facebook / january". */
+    campaign: z
+      .string()
+      .regex(/^[\p{L}\p{N} ._/-]{1,120}$/u)
+      .optional(),
     healthConsent: z.literal(true),
     termsConsent: z.literal(true),
   })

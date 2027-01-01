@@ -1,7 +1,8 @@
 import { AuditLog } from '../src/audit/audit-log.schema.js';
+import { SignInCode } from '../src/auth/sign-in-code.schema.js';
 import { User } from '../src/auth/user.schema.js';
 import { Booking } from '../src/bookings/booking.schema.js';
-import { Clinic, inDays, labSlot, scanSlot } from './clinic.js';
+import { Clinic, inDays, labSlot, scanSlot, staffPassword } from './clinic.js';
 import { photo } from './patient.js';
 import { startTestApp, type TestApp } from './test-app.js';
 
@@ -217,16 +218,97 @@ describe('Operations, places and administration (e2e)', () => {
     await clinic.call(clinic.staff, 'get', '/admin/branches').expect(403);
   });
 
-  it('gives access and takes it back at once', async () => {
-    const mobile = clinic.patients.newMobile();
-    const cookie = await clinic.patients.signIn(mobile);
+  it('asks staff for a password after the mobile code', async () => {
+    const { patients } = clinic;
+    const mobile = patients.newMobile();
     const set = (role: string | null, branchIds: string[] = []) =>
       clinic.call(admin, 'put', '/admin/staff', { mobile, role, branchIds });
     await set('provider').expect(400);
     await set('provider', [clinic.lab]).expect(204);
-    await clinic.call(cookie, 'get', '/staff/bookings').expect(200);
+
+    const first = await patients.signIn(mobile);
+    const open = (cookie: string) =>
+      clinic.call(cookie, 'get', '/staff/bookings');
+    const access = async (cookie: string) =>
+      (await clinic.call(cookie, 'get', '/auth/me')).body.staffAccess;
+    expect((await open(first).expect(403)).body.error.code).toBe(
+      'password_needed',
+    );
+    expect(await access(first)).toBe('new_password');
+    const give = (cookie: string, step: string, password: string) =>
+      clinic.call(cookie, 'post', `/auth/staff/${step}`, { password });
+    await give(first, 'password', 'short').expect(400);
+    await give(first, 'password', staffPassword).expect(204);
+    await open(first).expect(200);
+
+    // Another device needs the code and the password. It cannot set a new one.
+    await test.model(SignInCode).deleteMany({ mobile });
+    const second = await patients.signIn(mobile);
+    expect(await access(second)).toBe('password');
+    await give(second, 'password', 'another phrase').expect(403);
+    await give(second, 'open', 'another phrase').expect(400);
+    await give(second, 'open', staffPassword).expect(204);
+    await open(second).expect(200);
+
     await set(null).expect(204);
-    await clinic.call(cookie, 'get', '/staff/bookings').expect(403);
+    await open(second).expect(401);
+  });
+
+  it('locks after five wrong passwords, even sent at once', async () => {
+    const person = await clinic.addStaff('operations');
+    const give = (password: string) =>
+      clinic.call(person.cookie, 'post', '/auth/staff/open', { password });
+    const wrong = await Promise.all(
+      Array.from({ length: 8 }, () => give('not the phrase')),
+    );
+    const codes = wrong.map(({ body }) => body.error.code);
+    expect(codes.filter((code) => code === 'password_wrong')).toHaveLength(5);
+    expect(codes.filter((code) => code === 'password_locked')).toHaveLength(3);
+    await give(staffPassword).expect(429);
+    await test
+      .model(User)
+      .updateOne(
+        { mobile: person.mobile },
+        { passwordLockedUntil: new Date(0) },
+      );
+    await give(staffPassword).expect(204);
+  });
+
+  it('keeps patients away from staff passwords', async () => {
+    const cookie = await clinic.patients.signIn();
+    await clinic
+      .call(cookie, 'post', '/auth/staff/password', {
+        password: staffPassword,
+      })
+      .expect(403);
+  });
+
+  it('signs a person out everywhere when their password is reset', async () => {
+    const person = await clinic.addStaff('operations');
+    await clinic
+      .call(admin, 'post', '/admin/staff/reset-password', {
+        mobile: person.mobile,
+      })
+      .expect(204);
+    await clinic.call(person.cookie, 'get', '/ops/requests').expect(401);
+  });
+
+  it('counts what each advert brought', async () => {
+    const campaign = 'facebook / january';
+    await clinic.newRequest({ campaign });
+    await clinic.newRequest({ campaign });
+    const { body } = await clinic
+      .call(clinic.staff, 'get', '/ops/campaigns')
+      .expect(200);
+    expect(body).toContainEqual({
+      campaign,
+      requests: 2,
+      booked: 0,
+      completed: 0,
+    });
+    expect(
+      body.some((row: { campaign: string | null }) => row.campaign === null),
+    ).toBe(true);
   });
 
   it('stops an administrator from removing their own access', async () => {
