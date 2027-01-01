@@ -129,6 +129,27 @@ export const apiErrors = {
       en: 'This is for the Yano Care team only.',
     },
   },
+  password_needed: {
+    status: HttpStatus.FORBIDDEN,
+    message: {
+      ar: 'اكتب باسورد الشغل عشان تكمّل.',
+      en: 'Enter your work password to go on.',
+    },
+  },
+  password_wrong: {
+    status: HttpStatus.BAD_REQUEST,
+    message: {
+      ar: 'الباسورد غلط. جرّب تاني.',
+      en: 'That password is not right. Try again.',
+    },
+  },
+  password_locked: {
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    message: {
+      ar: 'محاولات غلط كتير. جرّب بعد ربع ساعة.',
+      en: 'Too many wrong tries. Try again in 15 minutes.',
+    },
+  },
   request_changed: {
     status: HttpStatus.CONFLICT,
     message: {

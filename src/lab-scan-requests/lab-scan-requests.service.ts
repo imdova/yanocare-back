@@ -83,6 +83,7 @@ export class LabScanRequestsService {
           items,
           attachmentCount: attachments.length,
           locale: input.locale,
+          campaign: input.campaign,
         },
       });
     } catch (error) {

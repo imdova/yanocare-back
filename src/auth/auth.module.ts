@@ -8,6 +8,7 @@ import { SessionGuard } from './session.guard.js';
 import { SessionsService } from './sessions.service.js';
 import { SignInCode, SignInCodeSchema } from './sign-in-code.schema.js';
 import { SignInCodeService } from './sign-in-code.service.js';
+import { StaffPasswordService } from './staff-password.service.js';
 import { User, UserSchema } from './user.schema.js';
 import { UsersService } from './users.service.js';
 
@@ -22,12 +23,13 @@ import { UsersService } from './users.service.js';
   ],
   controllers: [AuthController],
   providers: [
+    StaffPasswordService,
     UsersService,
     AuthService,
     SignInCodeService,
     SessionsService,
     SessionGuard,
   ],
-  exports: [UsersService, SessionsService, SessionGuard],
+  exports: [StaffPasswordService, UsersService, SessionsService, SessionGuard],
 })
 export class AuthModule {}

@@ -29,6 +29,16 @@ export class User {
   })
   branchIds: Types.ObjectId[];
 
+  /** Staff only. Scrypt, with its own salt. Never read by default. */
+  @Prop({ type: String, select: false })
+  passwordHash?: string;
+
+  @Prop({ type: Number, required: true, default: 0 })
+  wrongPasswords: number;
+
+  @Prop({ type: Date })
+  passwordLockedUntil?: Date;
+
   @Prop({ type: Boolean, required: true, default: true })
   active: boolean;
 }

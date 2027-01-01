@@ -4,6 +4,7 @@ import { Types } from 'mongoose';
 export const auditActions = [
   'prescription_viewed',
   'staff_changed',
+  'password_reset',
   'branch_changed',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];

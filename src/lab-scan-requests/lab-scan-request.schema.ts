@@ -68,6 +68,10 @@ export class LabScanRequest {
   @Prop({ type: String, required: true, enum: ['ar', 'en'] })
   locale: 'ar' | 'en';
 
+  /** The advert that brought the patient, if any. */
+  @Prop({ type: String })
+  campaign?: string;
+
   @Prop({ type: String, required: true, enum: requestStatuses })
   status: RequestStatus;
 

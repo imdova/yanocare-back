@@ -17,7 +17,10 @@ import {
   type ItemResponse,
 } from '../lab-scan-requests/lab-scan-request.response.js';
 import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
-import { LabScanRequestsRepository } from '../lab-scan-requests/lab-scan-requests.repository.js';
+import {
+  LabScanRequestsRepository,
+  type CampaignCount,
+} from '../lab-scan-requests/lab-scan-requests.repository.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
 import {
   toOffersResponse,
@@ -132,6 +135,10 @@ export class RequestQueueService {
         toStaffBookingResponse(booking, { name, mobile, homeAddress }),
       ),
     };
+  }
+
+  campaigns(): Promise<CampaignCount[]> {
+    return this.requests.countByCampaign();
   }
 
   /** Every view is written down before the file is opened. */

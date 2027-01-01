@@ -17,6 +17,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
+import { StaffPasswordService } from '../auth/staff-password.service.js';
 import { UsersService } from '../auth/users.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import {
@@ -28,9 +29,11 @@ import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
   addBranchSchema,
   setStaffSchema,
+  staffMobileSchema,
   verifyBranchSchema,
   type AddBranch,
   type SetStaff,
+  type StaffMobile,
   type VerifyBranch,
 } from './administration.schemas.js';
 
@@ -49,6 +52,7 @@ export class AdministrationController {
     private readonly providers: ProvidersService,
     private readonly areas: AreasService,
     private readonly users: UsersService,
+    private readonly passwords: StaffPasswordService,
     private readonly audit: AuditService,
   ) {}
 
@@ -124,6 +128,20 @@ export class AdministrationController {
       role,
       branchIds.map((id) => new Types.ObjectId(id)),
     );
+    // A new role starts with a new password and a new sign-in.
+    await this.passwords.reset(mobile);
     await this.audit.record(admin._id, 'staff_changed', mobile);
+  }
+
+  @Post('staff/reset-password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Let someone choose a new password' })
+  async resetPassword(
+    @CurrentUser() admin: UserDocument,
+    @Body({ schema: staffMobileSchema }) { mobile }: StaffMobile,
+  ): Promise<void> {
+    if (mobile === admin.mobile) throw new ApiException('own_access');
+    await this.passwords.reset(mobile);
+    await this.audit.record(admin._id, 'password_reset', mobile);
   }
 }

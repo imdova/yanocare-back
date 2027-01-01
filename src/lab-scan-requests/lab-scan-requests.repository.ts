@@ -17,6 +17,14 @@ export type PatientContacts = Map<
   { name: string; userId: Types.ObjectId; homeAddress: string | null }
 >;
 
+export interface CampaignCount {
+  /** Null for patients who came by themselves. */
+  campaign: string | null;
+  requests: number;
+  booked: number;
+  completed: number;
+}
+
 export interface NewLabScanRequest {
   userId: Types.ObjectId;
   patient: Pick<Patient, 'name' | 'relation'>;
@@ -89,6 +97,34 @@ export class LabScanRequestsRepository {
       count: number;
     }>([{ $group: { _id: '$status', count: { $sum: 1 } } }]);
     return new Map(rows.map(({ _id, count }) => [_id, count]));
+  }
+
+  /** How many requests each advert brought, and how far they went. */
+  countByCampaign(): Promise<CampaignCount[]> {
+    const count = (statuses: RequestStatus[]) => ({
+      $sum: { $cond: [{ $in: ['$status', statuses] }, 1, 0] },
+    });
+    return this.requests.aggregate<CampaignCount>([
+      {
+        $group: {
+          _id: { $ifNull: ['$campaign', null] },
+          requests: { $sum: 1 },
+          booked: count(['confirmed', 'completed', 'no_show']),
+          completed: count(['completed']),
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          campaign: '$_id',
+          requests: 1,
+          booked: 1,
+          completed: 1,
+        },
+      },
+      { $sort: { requests: -1 } },
+      { $limit: 100 },
+    ]);
   }
 
   findByReference(reference: string): Promise<LabScanRequestDocument | null> {

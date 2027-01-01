@@ -40,6 +40,9 @@ export type AddBranch = z.infer<typeof addBranchSchema>;
 export const verifyBranchSchema = z.strictObject({ verified: z.boolean() });
 export type VerifyBranch = z.infer<typeof verifyBranchSchema>;
 
+export const staffMobileSchema = z.strictObject({ mobile: mobileSchema });
+export type StaffMobile = z.infer<typeof staffMobileSchema>;
+
 const staffRoles = userRoles.filter(
   (role): role is StaffRole => role !== 'patient',
 );
