@@ -60,6 +60,13 @@ npm run admin:add -- 01012345678
 | `/ops/price-lists/...` | Hours and prices of each branch, kept in an Excel file |
 | `GET /catalogue/items/:slug/prices` | The lowest and highest price today |
 | `/staff/bookings/...` | A lab or scan centre answers for its own branches. Operations can answer for any |
+| `GET /doctors`, `GET /doctors/:slug`, `GET /doctors/practices/:id/slots` | Doctors with a free time, one doctor, and the free times |
+| `/appointments/...` | The patient's bookings with doctors |
+| `/clinic/...` | A clinic answers its appointments and keeps its schedule |
+| `GET /packages` | Check-up packages with their tests and prices |
+| `/medicine-orders/...`, `/pharmacy/orders/...` | Medicine orders, and the pharmacy that prices and delivers them |
+| `/quote-requests/...`, `/ops/quote-requests/...` | Written quotes for surgery and care at home |
+| `GET /doctor-answers`, `/doctor-questions`, `/ops/doctor-questions` | Public answers, a patient's questions, and the team that publishes them |
 | `/account/...` | The people on an account, everything held about it, withdrawing consent and deleting it |
 | `/finance/...` | Commission rates, monthly statements and disputes |
 | `GET /reports?days=` | Coverage, speed, completion and price accuracy by area |
@@ -83,6 +90,13 @@ src/
   bookings/            Visits, from waiting to completed
   visits/              The visit that an offer and a booking share
   prices/              Price lists, their history, and offers made from them
+  doctors/             Doctors, specialties, and their hours and prices at each clinic
+  appointments/        Booking a doctor, and the clinic's side of it
+  medicine-orders/     From the prescription to delivery and returns
+  written-quotes/      Quotes for surgery and care at home
+  doctor-questions/    Questions to doctors and their public answers
+  reminders/           A message the evening before a confirmed visit
+  personal-data/       Where each area says what it holds about a patient
   enquiries/           Messages, and places that want to join
   finance/             Contracts, commission and disputes
   places/              The public list of places, with ratings
@@ -113,7 +127,10 @@ See `deploy/README.md` for the server.
 - Staff routes need a mobile code and a password. The password lasts 12 hours per device, and five wrong tries lock it for 15 minutes.
 - Every view of a prescription is written in the audit log first.
 - Commission is owed on completed visits only, at the rate on the day the patient accepted. A dispute pauses it.
-- Only verified branches can be offered.
+- Only verified branches can be offered, and only doctors whose licence was checked are shown.
+- The database itself refuses to give one appointment time to two patients.
+- A new area that stores anything about patients registers with `PersonalData`, so export and deletion cover it.
+- A published question is rewritten by the team and has no link to the patient.
 - A price change adds a row and never edits one. Prices not checked for 30 days are not shown.
 - Price lists answer only requests chosen by name. A person reads every prescription.
 - Prescriptions are encrypted before they are saved. Losing `FILES_ENCRYPTION_KEY` loses them.

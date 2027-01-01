@@ -50,7 +50,9 @@ export class DoctorsAdminController {
     private readonly audit: AuditService,
   ) {}
 
+  /** Operations choose who answered a question. Only administrators change it. */
   @Get()
+  @Roles('operations', 'admin')
   @ApiOperation({ summary: 'Every doctor, shown to patients or not' })
   async list(): Promise<ManagedDoctor[]> {
     const [doctors, practices, areas] = await Promise.all([

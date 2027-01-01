@@ -68,6 +68,7 @@ export function toPracticeResponse(
 
 /** For the people who manage the schedule. */
 export interface ScheduleResponse extends PracticeResponse {
+  branchId: string;
   doctor: DoctorResponse;
   hours: { day: number; from: string; to: string }[];
   minutesPerVisit: number;
@@ -81,6 +82,7 @@ export function toScheduleResponse(
   const { hours, minutesPerVisit, daysOff } = found.practice;
   return {
     ...toPracticeResponse(found, areas),
+    branchId: found.branch._id.toString(),
     doctor: toDoctorResponse(found.doctor),
     hours: hours.map(({ day, from, to }) => ({ day, from, to })),
     minutesPerVisit,
