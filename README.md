@@ -57,6 +57,8 @@ npm run admin:add -- 01012345678
 | `POST /requests/:reference/cancel` | Cancel the request and its open visits |
 | `POST /bookings/:code/reschedule`, `/feedback` | Another day, and what happened at the visit |
 | `/ops/...` | The operations team: the queue, prescriptions, items, questions and offers |
+| `/ops/price-lists/...` | Hours and prices of each branch, kept in an Excel file |
+| `GET /catalogue/items/:slug/prices` | The lowest and highest price today |
 | `/staff/bookings/...` | A lab or scan centre answers for its own branches. Operations can answer for any |
 | `/admin/...` | Labs, scan centres, licence checks and staff access |
 
@@ -76,6 +78,8 @@ src/
   offers/              Offers, their comparison and the patient's choice
   bookings/            Visits, from waiting to completed
   visits/              The visit that an offer and a booking share
+  prices/              Price lists, their history, and offers made from them
+  enquiries/           Messages, and places that want to join
   operations/          Routes for the operations team
   notifications/       Messages to patients
   administration/      Places and staff access, and the first administrator
@@ -101,6 +105,8 @@ See `deploy/README.md` for the server.
 - Staff routes need a mobile code and a password. The password lasts 12 hours per device, and five wrong tries lock it for 15 minutes.
 - Every view of a prescription is written in the audit log first.
 - Only verified branches can be offered.
+- A price change adds a row and never edits one. Prices not checked for 30 days are not shown.
+- Price lists answer only requests chosen by name. A person reads every prescription.
 - Prescriptions are encrypted before they are saved. Losing `FILES_ENCRYPTION_KEY` loses them.
 - Never log names, mobile numbers or health data.
 - Deployed behind Nginx, set `TRUST_PROXY_HOPS=1`, or every visitor shares one rate limit.

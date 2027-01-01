@@ -42,52 +42,67 @@ export class OffersService {
     return this.newest(request._id);
   }
 
-  /** Locks the offers and sends them. Sending again creates a new version. */
   async send(
-    actorUserId: Types.ObjectId,
+    staffUserId: Types.ObjectId,
     reference: string,
     input: SendOffers,
   ): Promise<QuoteDocument> {
+    const { quote, request } = await this.publish(
+      reference,
+      input,
+      staffUserId,
+    );
+    await this.notifier.notify(request, 'offers_ready');
+    return quote;
+  }
+
+  /**
+   * Locks the offers. Publishing again creates a new version. Without a staff
+   * member the offers come from price lists, and only a waiting request gets them.
+   */
+  async publish(
+    reference: string,
+    input: SendOffers,
+    staffUserId?: Types.ObjectId,
+  ): Promise<{ quote: QuoteDocument; request: LabScanRequestDocument }> {
     const expiresAt = new Date(input.expiresAt);
     if (expiresAt.getTime() <= Date.now()) {
       throw new ApiException('slot_invalid');
     }
-    const { quote, request } = await this.workflow.change(
-      { reference },
-      async (change) => {
-        const { request, session } = change;
-        requireStatus(request, 'submitted', 'in_review', 'quoted');
-        const wanted = await this.itemsToOffer(request, session);
-        const offers = await Promise.all(
-          input.offers.map((offer) =>
-            this.builder.build(offer, request, wanted),
-          ),
-        );
-        const earlier = await this.newest(request._id, change);
-        const [quote] = await this.quotes.create(
-          [
-            {
-              requestId: request._id,
-              version: (earlier?.version ?? 0) + 1,
-              offers,
-              expiresAt,
-              sentByUserId: actorUserId,
-            },
-          ],
-          { session },
-        );
-        request.offersExpireAt = expiresAt;
-        await this.workflow.moveTo(
-          change,
-          'quoted',
-          actorUserId,
-          `offers v${quote.version}`,
-        );
-        return { quote, request };
-      },
-    );
-    await this.notifier.notify(request, 'offers_ready');
-    return quote;
+    return this.workflow.change({ reference }, async (change) => {
+      const { request, session } = change;
+      requireStatus(
+        request,
+        'submitted',
+        'in_review',
+        ...(staffUserId ? (['quoted'] as const) : []),
+      );
+      const wanted = await this.itemsToOffer(request, session);
+      const offers = await Promise.all(
+        input.offers.map((offer) => this.builder.build(offer, request, wanted)),
+      );
+      const earlier = await this.newest(request._id, change);
+      const [quote] = await this.quotes.create(
+        [
+          {
+            requestId: request._id,
+            version: (earlier?.version ?? 0) + 1,
+            offers,
+            expiresAt,
+            sentByUserId: staffUserId,
+          },
+        ],
+        { session },
+      );
+      request.offersExpireAt = expiresAt;
+      await this.workflow.moveTo(
+        change,
+        'quoted',
+        staffUserId ?? request.userId,
+        `offers v${quote.version}${staffUserId ? '' : ' from price lists'}`,
+      );
+      return { quote, request };
+    });
   }
 
   /** Choosing the same offer again changes nothing. */

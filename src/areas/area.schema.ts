@@ -16,6 +16,13 @@ export class Area {
   @Prop({ type: String, required: true })
   city: string;
 
+  /** The middle of the area, for distances shown to patients. */
+  @Prop({ type: Number, required: true })
+  latitude: number;
+
+  @Prop({ type: Number, required: true })
+  longitude: number;
+
   @Prop({ type: Number, required: true })
   order: number;
 

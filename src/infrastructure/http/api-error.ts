@@ -185,6 +185,20 @@ export const apiErrors = {
       en: 'This branch does not exist, or its licence is not verified yet.',
     },
   },
+  price_file_invalid: {
+    status: HttpStatus.BAD_REQUEST,
+    message: {
+      ar: 'مقدرناش نقرا الملف. نزّل ملف الأسعار من هنا، واملاه، وارفعه زي ما هو بصيغة xlsx.',
+      en: 'We could not read this file. Download the price file here, fill it in, and upload it as xlsx.',
+    },
+  },
+  price_file_has_errors: {
+    status: HttpStatus.BAD_REQUEST,
+    message: {
+      ar: 'في سطور محتاجة تتصلح قبل الحفظ.',
+      en: 'Some rows need correcting before saving.',
+    },
+  },
   slot_invalid: {
     status: HttpStatus.BAD_REQUEST,
     message: {

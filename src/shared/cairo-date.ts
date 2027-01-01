@@ -15,3 +15,25 @@ export function isBookableDate(date: string, now = new Date()): boolean {
     .slice(0, 10);
   return date >= first && date <= last;
 }
+
+const cairoClock = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Africa/Cairo',
+  dateStyle: 'short',
+  timeStyle: 'medium',
+});
+
+/** The moment a clock in Cairo shows this date (YYYY-MM-DD) and time (HH:MM). */
+export function cairoInstant(date: string, time: string): Date {
+  const asUtc = Date.parse(`${date}T${time}:00Z`);
+  const shown = Date.parse(
+    `${cairoClock.format(new Date(asUtc)).replace(' ', 'T')}Z`,
+  );
+  return new Date(asUtc - (shown - asUtc));
+}
+
+/** The calendar day a number of days after YYYY-MM-DD. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * dayLength)
+    .toISOString()
+    .slice(0, 10);
+}

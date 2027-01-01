@@ -59,6 +59,16 @@ export class ProvidersService {
     await this.branches.create({ ...branch, providerId: provider._id });
   }
 
+  async setVisitDetails(
+    id: string,
+    { hours, homeCollectionFee }: Pick<Branch, 'hours' | 'homeCollectionFee'>,
+  ): Promise<void> {
+    const branch = await this.branches.findById(id);
+    if (!branch) throw new ApiException('branch_not_found');
+    branch.set({ hours, homeCollectionFee });
+    await branch.save();
+  }
+
   async setVerified(id: string, verified: boolean): Promise<Types.ObjectId> {
     const branch = await this.branches.findByIdAndUpdate(id, { verified });
     if (!branch) throw new ApiException('branch_not_found');

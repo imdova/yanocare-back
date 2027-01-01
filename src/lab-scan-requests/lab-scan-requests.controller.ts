@@ -32,6 +32,7 @@ import {
   maxPrescriptionBytes,
   maxPrescriptionFiles,
 } from './prescription-file.js';
+import { RequestsToPrice } from './requests-to-price.js';
 import { RequestReviewService } from './request-review.service.js';
 
 /** The guard runs before the files are read, so strangers cannot upload. */
@@ -41,6 +42,7 @@ export class LabScanRequestsController {
   constructor(
     private readonly requests: LabScanRequestsService,
     private readonly review: RequestReviewService,
+    private readonly requestsToPrice: RequestsToPrice,
   ) {}
 
   @Post()
@@ -58,12 +60,14 @@ export class LabScanRequestsController {
     input: CreateLabScanRequest,
     @UploadedFiles() photos: Express.Multer.File[] = [],
   ): Promise<LabScanRequestResponse> {
+    const { reference } = await this.requests.submit(
+      user._id,
+      input,
+      photos.map((photo) => photo.buffer),
+    );
+    await this.requestsToPrice.announce(reference);
     return toLabScanRequestResponse(
-      await this.requests.submit(
-        user._id,
-        input,
-        photos.map((photo) => photo.buffer),
-      ),
+      await this.requests.get(user._id, reference),
     );
   }
 

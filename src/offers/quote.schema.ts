@@ -7,7 +7,7 @@ import { Visit, VisitSchema } from '../visits/visit.schema.js';
 export class Offer {
   _id: Types.ObjectId;
 
-  /** From the patient's area, measured by operations on the map. */
+  /** From the patient's area to the farthest place in the offer. */
   @Prop({ type: Number, required: true, min: 0 })
   distanceKm: number;
 
@@ -31,8 +31,9 @@ export class Quote {
   @Prop({ type: Date, required: true })
   expiresAt: Date;
 
-  @Prop({ type: Types.ObjectId, required: true, ref: 'User' })
-  sentByUserId: Types.ObjectId;
+  /** Empty when the offers came straight from the price lists. */
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  sentByUserId?: Types.ObjectId;
 
   @Prop({ type: Types.ObjectId })
   acceptedOfferId?: Types.ObjectId;
