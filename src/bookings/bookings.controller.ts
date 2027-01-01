@@ -18,8 +18,10 @@ import {
   bookingCodeSchema,
   bookingFeedbackSchema,
   rescheduleSchema,
+  slotSchema,
   type BookingFeedback,
   type Reschedule,
+  type Slot,
 } from './bookings.schemas.js';
 import { BookingsService } from './bookings.service.js';
 
@@ -57,6 +59,17 @@ export class BookingsController {
     @Body({ schema: rescheduleSchema }) { date }: Reschedule,
   ): Promise<void> {
     return this.bookings.reschedule(user._id, code, date);
+  }
+
+  @Post('bookings/:code/accept-time')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Accept the other time the place offered' })
+  acceptTime(
+    @CurrentUser() user: UserDocument,
+    @Param('code', { schema: bookingCodeSchema }) code: string,
+    @Body({ schema: slotSchema }) { slotAt }: Slot,
+  ): Promise<void> {
+    return this.bookings.acceptTime(user._id, code, new Date(slotAt));
   }
 
   @Post('bookings/:code/feedback')

@@ -32,23 +32,29 @@ export const answerSchema = z.strictObject({
 });
 export type Answer = z.infer<typeof answerSchema>;
 
-const requestSchema = z.strictObject({
-  submissionId: z.uuid(),
-  items: requestedItemsSchema,
-  area: slugSchema,
-  preferredDate: z.iso
-    .date()
-    .refine((d) => isBookableDate(d))
-    .optional(),
-  homeCollection: z.boolean().default(false),
-  patient: z.strictObject({
-    relation: z.enum(['self', 'family']),
-    name: z.string().trim().min(2).max(80),
-  }),
-  locale: z.enum(['ar', 'en']).default('ar'),
-  healthConsent: z.literal(true),
-  termsConsent: z.literal(true),
-});
+const requestSchema = z
+  .strictObject({
+    submissionId: z.uuid(),
+    items: requestedItemsSchema,
+    area: slugSchema,
+    preferredDate: z.iso
+      .date()
+      .refine((d) => isBookableDate(d))
+      .optional(),
+    homeCollection: z.boolean().default(false),
+    /** Needed when the sample is taken at home. */
+    homeAddress: z.string().trim().min(10).max(300).optional(),
+    patient: z.strictObject({
+      relation: z.enum(['self', 'family']),
+      name: z.string().trim().min(2).max(80),
+    }),
+    locale: z.enum(['ar', 'en']).default('ar'),
+    healthConsent: z.literal(true),
+    termsConsent: z.literal(true),
+  })
+  .refine(({ homeCollection, homeAddress }) => !homeCollection || homeAddress, {
+    path: ['homeAddress'],
+  });
 export type CreateLabScanRequest = z.infer<typeof requestSchema>;
 
 /** The form travels as JSON text beside the photos. */

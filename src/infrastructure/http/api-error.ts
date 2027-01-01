@@ -178,6 +178,20 @@ export const apiErrors = {
       en: 'We could not find this booking.',
     },
   },
+  too_early: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الزيارة دي لسه ميعادها ما جاش.',
+      en: 'It is not the day of this visit yet.',
+    },
+  },
+  own_access: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'مينفعش تغيّر صلاحيتك إنت. اطلب من مسؤول تاني.',
+      en: 'You cannot change your own access. Ask another administrator.',
+    },
+  },
   too_many_requests: {
     status: HttpStatus.TOO_MANY_REQUESTS,
     message: {

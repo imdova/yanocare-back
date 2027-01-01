@@ -43,6 +43,11 @@ import { StatusEvent, StatusEventSchema } from './status-event.schema.js';
     RequestReviewService,
     RequestWorkflow,
   ],
-  exports: [LabScanRequestsService, RequestReviewService, RequestWorkflow],
+  exports: [
+    LabScanRequestsRepository,
+    LabScanRequestsService,
+    RequestReviewService,
+    RequestWorkflow,
+  ],
 })
 export class LabScanRequestsModule {}

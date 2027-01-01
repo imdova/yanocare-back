@@ -19,6 +19,10 @@ const messages = {
     ar: 'يانو كير: حجزك مؤكد. الميعاد والكود هنا.',
     en: 'Yano Care: your booking is confirmed. See the time and code here.',
   },
+  new_time: {
+    ar: 'يانو كير: المكان اقترح ميعاد تاني لحجزك. شوفه ورد عليه.',
+    en: 'Yano Care: the provider offered another time. Please see it and answer.',
+  },
   declined: {
     ar: 'يانو كير: المكان اعتذر عن ميعادك. بندورلك على مكان تاني.',
     en: 'Yano Care: the provider cannot take your visit. We are looking for another one.',

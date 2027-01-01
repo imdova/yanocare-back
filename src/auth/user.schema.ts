@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import type { HydratedDocument } from 'mongoose';
+import { SchemaTypes, type HydratedDocument, type Types } from 'mongoose';
 
 export const userRoles = [
   'patient',
@@ -19,6 +19,15 @@ export class User {
 
   @Prop({ type: [String], required: true, enum: userRoles })
   roles: UserRole[];
+
+  /** The branches a lab or scan centre employee works for. */
+  @Prop({
+    type: [SchemaTypes.ObjectId],
+    required: true,
+    default: [],
+    ref: 'Branch',
+  })
+  branchIds: Types.ObjectId[];
 
   @Prop({ type: Boolean, required: true, default: true })
   active: boolean;

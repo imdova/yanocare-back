@@ -15,6 +15,12 @@ npm run start:dev
 
 With `SMS_PROVIDER=console`, sign-in codes are printed in the API log. Production needs a real provider.
 
+Make the first administrator, who then adds labs and staff at `/staff/places`:
+
+```bash
+npm run admin:add -- 01012345678
+```
+
 - API: http://localhost:4000/api/v1
 - Documentation, outside production: http://localhost:4000/api/docs
 - Health check: http://localhost:4000/api/health
@@ -46,7 +52,9 @@ With `SMS_PROVIDER=console`, sign-in codes are printed in the API log. Productio
 | `GET /requests/:reference/bookings` | The booked visits |
 | `POST /requests/:reference/cancel` | Cancel the request and its open visits |
 | `POST /bookings/:code/reschedule`, `/feedback` | Another day, and what happened at the visit |
-| `/ops/...` | The operations team: items, questions, offers, and the answers of labs and scan centres |
+| `/ops/...` | The operations team: the queue, prescriptions, items, questions and offers |
+| `/staff/bookings/...` | A lab or scan centre answers for its own branches. Operations can answer for any |
+| `/admin/...` | Labs, scan centres, licence checks and staff access |
 
 Every error has the same shape: `{ error: { code, message: { ar, en }, fields } }`.
 
@@ -66,6 +74,8 @@ src/
   visits/              The visit that an offer and a booking share
   operations/          Routes for the operations team
   notifications/       Messages to patients
+  administration/      Places and staff access, and the first administrator
+  audit/               Who opened a prescription or changed access
   sms/                 The text-message sender
   shared/              Small rules used by several areas
   infrastructure/      Database, private files, rate limits and the error format
@@ -81,6 +91,8 @@ src/
 - Every change to a request goes through `RequestWorkflow.change`, which runs changes one at a time and records them.
 - A request is confirmed only when every place has agreed to its items, price and time.
 - Money is stored as whole piastres.
+- A place learns the patient's name, and the address of a home visit, only after it confirms.
+- Every view of a prescription is written in the audit log first.
 - Only verified branches can be offered.
 - Prescriptions are encrypted before they are saved. Losing `FILES_ENCRYPTION_KEY` loses them.
 - Never log names, mobile numbers or health data.

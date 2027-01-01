@@ -1,11 +1,15 @@
 import {
   Body,
   Controller,
+  Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   Put,
+  Query,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
@@ -13,8 +17,6 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
-import { bookingCodeSchema } from '../bookings/bookings.schemas.js';
-import { BookingsService } from '../bookings/bookings.service.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import { RequestReviewService } from '../lab-scan-requests/request-review.service.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
@@ -25,27 +27,75 @@ import {
 import { sendOffersSchema, type SendOffers } from '../offers/offers.schemas.js';
 import { OffersService } from '../offers/offers.service.js';
 import {
+  toBranchResponse,
+  type BranchResponse,
+} from '../providers/branch.response.js';
+import { ProvidersService } from '../providers/providers.service.js';
+import { objectIdSchema } from '../shared/object-id.schema.js';
+import {
+  RequestQueueService,
+  type QueueResponse,
+  type RequestFileResponse,
+} from './request-queue.service.js';
+import {
   askQuestionSchema,
-  confirmBookingSchema,
-  declineBookingSchema,
+  queueGroupSchema,
   setItemsSchema,
   type AskQuestion,
-  type ConfirmBooking,
-  type DeclineBooking,
+  type QueueGroup,
   type SetItems,
 } from './operations.schemas.js';
 
-/** What the operations team does for a request, after talking to the places. */
+/** What the operations team sees and does, from a new request to its offers. */
 @Controller('ops')
 @UseGuards(SessionGuard, RolesGuard)
 @Roles('operations', 'admin')
 export class OperationsController {
   constructor(
+    private readonly queue: RequestQueueService,
+    private readonly providers: ProvidersService,
     private readonly review: RequestReviewService,
     private readonly offers: OffersService,
-    private readonly bookings: BookingsService,
     private readonly notifier: PatientNotifier,
   ) {}
+
+  @Get('requests')
+  @ApiOperation({ summary: 'Requests by who has the next step' })
+  list(
+    @Query('group', { schema: queueGroupSchema }) group: QueueGroup,
+  ): Promise<QueueResponse> {
+    return this.queue.list(group);
+  }
+
+  @Get('requests/:reference')
+  @ApiOperation({ summary: 'Everything about one request' })
+  get(
+    @Param('reference', { schema: referenceSchema }) reference: string,
+  ): Promise<RequestFileResponse> {
+    return this.queue.get(reference);
+  }
+
+  @Get('attachments/:id')
+  @Header('Cache-Control', 'no-store')
+  // The website is another origin on the same site, and shows the photo.
+  @Header('Cross-Origin-Resource-Policy', 'same-site')
+  @Header('Content-Security-Policy', "default-src 'none'; sandbox")
+  @ApiOperation({ summary: 'Open a prescription. Every view is logged' })
+  async openPrescription(
+    @CurrentUser() user: UserDocument,
+    @Param('id', { schema: objectIdSchema }) id: string,
+  ): Promise<StreamableFile> {
+    const { content, type } = await this.queue.openPrescription(user, id);
+    return new StreamableFile(content, { type, disposition: 'inline' });
+  }
+
+  @Get('branches')
+  @ApiOperation({ summary: 'Verified branches that can be offered' })
+  async branches(): Promise<BranchResponse[]> {
+    return (await this.providers.listBranches({ verified: true })).map(
+      toBranchResponse,
+    );
+  }
 
   @Put('requests/:reference/items')
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -78,47 +128,5 @@ export class OperationsController {
     @Body({ schema: sendOffersSchema }) input: SendOffers,
   ): Promise<OffersResponse> {
     return toOffersResponse(await this.offers.send(user._id, reference, input));
-  }
-
-  @Post('bookings/:code/confirm')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'The place agreed to the items, price and time' })
-  confirm(
-    @CurrentUser() user: UserDocument,
-    @Param('code', { schema: bookingCodeSchema }) code: string,
-    @Body({ schema: confirmBookingSchema }) { slotAt }: ConfirmBooking,
-  ): Promise<void> {
-    return this.bookings.confirm(user._id, code, new Date(slotAt));
-  }
-
-  @Post('bookings/:code/decline')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'The place cannot take the visit' })
-  decline(
-    @CurrentUser() user: UserDocument,
-    @Param('code', { schema: bookingCodeSchema }) code: string,
-    @Body({ schema: declineBookingSchema }) { reason }: DeclineBooking,
-  ): Promise<void> {
-    return this.bookings.decline(user._id, code, reason);
-  }
-
-  @Post('bookings/:code/complete')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'The visit happened' })
-  complete(
-    @CurrentUser() user: UserDocument,
-    @Param('code', { schema: bookingCodeSchema }) code: string,
-  ): Promise<void> {
-    return this.bookings.finish(user._id, code, 'completed');
-  }
-
-  @Post('bookings/:code/no-show')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'The patient did not come' })
-  noShow(
-    @CurrentUser() user: UserDocument,
-    @Param('code', { schema: bookingCodeSchema }) code: string,
-  ): Promise<void> {
-    return this.bookings.finish(user._id, code, 'no_show');
   }
 }

@@ -7,7 +7,10 @@ import { isDuplicateKey } from '../infrastructure/database/is-duplicate-key.js';
 import { PrivateFiles } from '../infrastructure/files/private-files.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LabScanRequestDocument } from './lab-scan-request.schema.js';
-import { LabScanRequestsRepository } from './lab-scan-requests.repository.js';
+import {
+  LabScanRequestsRepository,
+  type PatientContacts,
+} from './lab-scan-requests.repository.js';
 import {
   healthConsentVersions,
   termsVersion,
@@ -76,6 +79,7 @@ export class LabScanRequestsService {
           areaId: area._id,
           preferredDate: input.preferredDate,
           homeCollection: input.homeCollection,
+          homeAddress: input.homeCollection ? input.homeAddress : undefined,
           items,
           attachmentCount: attachments.length,
           locale: input.locale,
@@ -107,6 +111,10 @@ export class LabScanRequestsService {
     const request = await this.requests.findForUser(userId, reference);
     if (!request) throw new ApiException('request_not_found');
     return request;
+  }
+
+  contacts(requestIds: Types.ObjectId[]): Promise<PatientContacts> {
+    return this.requests.contacts(requestIds);
   }
 
   /** A photo may hold both kinds, so it needs at least one of them to be open. */

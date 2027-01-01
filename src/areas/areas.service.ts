@@ -23,6 +23,13 @@ export class AreasService {
     }));
   }
 
+  async namesById(): Promise<Map<string, LocalizedText>> {
+    const areas = await this.areas.listActive();
+    return new Map(
+      areas.map((a) => [a._id.toString(), { ar: a.nameAr, en: a.nameEn }]),
+    );
+  }
+
   async requireBySlug(slug: string): Promise<AreaDocument> {
     const area = await this.areas.findActiveBySlug(slug);
     if (!area) throw new ApiException('area_not_found');

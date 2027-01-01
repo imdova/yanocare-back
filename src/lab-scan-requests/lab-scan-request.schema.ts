@@ -56,6 +56,9 @@ export class LabScanRequest {
   @Prop({ type: Boolean, required: true })
   homeCollection: boolean;
 
+  @Prop({ type: String })
+  homeAddress?: string;
+
   @Prop({ type: [RequestedItemSchema], required: true })
   items: RequestedItem[];
 
@@ -67,6 +70,10 @@ export class LabScanRequest {
 
   @Prop({ type: String, required: true, enum: requestStatuses })
   status: RequestStatus;
+
+  /** When the request got its current status. */
+  @Prop({ type: Date, required: true })
+  statusSince: Date;
 
   @Prop({ type: [ClarificationSchema], required: true, default: [] })
   clarifications: Clarification[];
@@ -87,4 +94,4 @@ export const LabScanRequestSchema =
   SchemaFactory.createForClass(LabScanRequest);
 LabScanRequestSchema.index({ userId: 1, submissionId: 1 }, { unique: true });
 LabScanRequestSchema.index({ userId: 1, createdAt: -1 });
-LabScanRequestSchema.index({ status: 1, createdAt: 1 });
+LabScanRequestSchema.index({ status: 1, statusSince: 1 });
