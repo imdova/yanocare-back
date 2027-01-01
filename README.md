@@ -84,6 +84,8 @@ src/
   seed/                Reference data
 ```
 
+See `deploy/README.md` for the server.
+
 ## Rules
 
 - Controllers handle HTTP only. Rules live in services, and queries in repositories.
