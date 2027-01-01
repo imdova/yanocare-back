@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Types } from 'mongoose';
 import type { UserDocument } from '../auth/user.schema.js';
+import { CommissionsService } from '../finance/commissions.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { LabScanRequestsService } from '../lab-scan-requests/lab-scan-requests.service.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
@@ -17,7 +18,7 @@ import {
   BookingsRepository,
   type BookingFilter,
 } from './bookings.repository.js';
-import type { BookingFeedback } from './bookings.schemas.js';
+import type { BookingFeedback, Review } from './bookings.schemas.js';
 
 /** One visit, and the staff member changing it. */
 export interface StaffAction {
@@ -31,6 +32,7 @@ export class BookingsService {
     private readonly bookings: BookingsRepository,
     private readonly requests: LabScanRequestsService,
     private readonly workflow: RequestWorkflow,
+    private readonly commissions: CommissionsService,
     private readonly patientNotifier: PatientNotifier,
     private readonly placeNotifier: PlaceNotifier,
   ) {}
@@ -117,6 +119,19 @@ export class BookingsService {
     await this.change({ code, userId }, userId, (booking) => {
       if (!canGiveFeedback(booking)) throw new ApiException('request_changed');
       booking.feedback = { visited, priceMatched, at: new Date() };
+      return {};
+    });
+  }
+
+  async review(
+    userId: Types.ObjectId,
+    code: string,
+    { rating, comment }: Review,
+  ): Promise<void> {
+    await this.change({ code, userId }, userId, (booking) => {
+      requireBooking(booking, 'completed');
+      if (booking.review) throw new ApiException('request_changed');
+      booking.review = { rating, comment, at: new Date() };
       return {};
     });
   }
@@ -217,6 +232,7 @@ export class BookingsService {
       const booking = bookings.find(({ code }) => code === filter.code)!;
       const { reason, backToOperations } = work(booking);
       await booking.save({ session });
+      await this.commissions.follow(booking, session);
 
       let { status } = request;
       if (backToOperations) {

@@ -10,7 +10,7 @@ import { careServicesData } from './care-services.data.js';
 
 /**
  * Creates indexes and the reference data the platform needs. Safe to run again:
- * names and order follow the code, while states and active flags set by staff stay.
+ * names and order follow the code, while the catalogue and states set by staff stay.
  */
 @Injectable()
 export class SeedService {
@@ -50,7 +50,8 @@ export class SeedService {
       catalogueData.map(({ slug, ...item }) => ({
         updateOne: {
           filter: { slug },
-          update: { $set: item, $setOnInsert: { active: true } },
+          // Staff edit the catalogue, so only new items come from the code.
+          update: { $setOnInsert: { ...item, active: true } },
           upsert: true,
         },
       })),

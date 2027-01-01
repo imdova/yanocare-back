@@ -18,6 +18,20 @@ export class VisitFeedback {
 }
 const VisitFeedbackSchema = SchemaFactory.createForClass(VisitFeedback);
 
+/** Only for a completed visit. The price is asked about separately. */
+@Schema({ _id: false })
+export class VisitReview {
+  @Prop({ type: Number, required: true, min: 1, max: 5 })
+  rating: number;
+
+  @Prop({ type: String, default: '' })
+  comment: string;
+
+  @Prop({ type: Date, required: true })
+  at: Date;
+}
+const VisitReviewSchema = SchemaFactory.createForClass(VisitReview);
+
 /** One per provider. */
 @Schema({ timestamps: true })
 export class Booking {
@@ -57,6 +71,11 @@ export class Booking {
 
   @Prop({ type: VisitFeedbackSchema })
   feedback?: VisitFeedback;
+
+  @Prop({ type: VisitReviewSchema })
+  review?: VisitReview;
+
+  createdAt: Date;
 }
 
 export type BookingDocument = HydratedDocument<Booking>;

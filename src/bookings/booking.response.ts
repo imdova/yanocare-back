@@ -13,6 +13,8 @@ export interface BookingResponse extends VisitResponse {
   /** Another time the place offered, waiting for the patient's yes. */
   proposedSlotAt: string | null;
   canGiveFeedback: boolean;
+  /** After the two questions, once the place marked the visit completed. */
+  canReview: boolean;
   /** Only after the place confirmed. */
   contact: { phone: string; latitude: number; longitude: number } | null;
 }
@@ -26,6 +28,10 @@ export function toBookingResponse(booking: BookingDocument): BookingResponse {
     requestedDate: booking.requestedDate ?? null,
     proposedSlotAt: booking.proposedSlotAt?.toISOString() ?? null,
     canGiveFeedback: canGiveFeedback(booking),
+    canReview:
+      booking.status === 'completed' &&
+      Boolean(booking.feedback?.visited) &&
+      !booking.review,
     contact:
       booking.status === 'confirmed' ? { phone, latitude, longitude } : null,
   };

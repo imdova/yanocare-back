@@ -60,6 +60,10 @@ npm run admin:add -- 01012345678
 | `/ops/price-lists/...` | Hours and prices of each branch, kept in an Excel file |
 | `GET /catalogue/items/:slug/prices` | The lowest and highest price today |
 | `/staff/bookings/...` | A lab or scan centre answers for its own branches. Operations can answer for any |
+| `/account/...` | The people on an account, everything held about it, withdrawing consent and deleting it |
+| `/finance/...` | Commission rates, monthly statements and disputes |
+| `GET /reports?days=` | Coverage, speed, completion and price accuracy by area |
+| `/admin/service-states`, `/admin/areas`, `/admin/catalogue`, `/admin/audit` | What is open, the tests and scans, and who changed what |
 | `/admin/...` | Labs, scan centres, licence checks and staff access |
 
 Every error has the same shape: `{ error: { code, message: { ar, en }, fields } }`.
@@ -80,6 +84,10 @@ src/
   visits/              The visit that an offer and a booking share
   prices/              Price lists, their history, and offers made from them
   enquiries/           Messages, and places that want to join
+  finance/             Contracts, commission and disputes
+  places/              The public list of places, with ratings
+  reports/             Numbers for the team
+  account/             What patients may see, take away and delete
   operations/          Routes for the operations team
   notifications/       Messages to patients
   administration/      Places and staff access, and the first administrator
@@ -104,6 +112,7 @@ See `deploy/README.md` for the server.
 - A place learns the patient's name, and the address of a home visit, only after it confirms.
 - Staff routes need a mobile code and a password. The password lasts 12 hours per device, and five wrong tries lock it for 15 minutes.
 - Every view of a prescription is written in the audit log first.
+- Commission is owed on completed visits only, at the rate on the day the patient accepted. A dispute pauses it.
 - Only verified branches can be offered.
 - A price change adds a row and never edits one. Prices not checked for 30 days are not shown.
 - Price lists answer only requests chosen by name. A person reads every prescription.

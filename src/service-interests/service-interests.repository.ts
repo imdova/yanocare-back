@@ -10,6 +10,10 @@ export class ServiceInterestsRepository {
     private readonly interests: Model<ServiceInterest>,
   ) {}
 
+  async forget(mobile: string): Promise<void> {
+    await this.interests.deleteMany({ mobile }).exec();
+  }
+
   /** The same mobile asking twice for one service and area keeps one record. */
   async save(interest: ServiceInterest): Promise<void> {
     const { serviceId, areaId, mobile, ...details } = interest;

@@ -32,6 +32,22 @@ export class AreasService {
     );
   }
 
+  /** Closed areas too. */
+  async listAll(): Promise<(AreaResponse & { active: boolean })[]> {
+    const areas = await this.areas.listAll();
+    return areas.map(({ slug, city, nameAr, nameEn, active }) => ({
+      slug,
+      city,
+      name: { ar: nameAr, en: nameEn },
+      active,
+    }));
+  }
+
+  async setActive(slug: string, active: boolean): Promise<void> {
+    const area = await this.areas.setActive(slug, active);
+    if (!area) throw new ApiException('area_not_found');
+  }
+
   async activeById(): Promise<Map<string, AreaDocument>> {
     const areas = await this.areas.listActive();
     return new Map(areas.map((area) => [area._id.toString(), area]));

@@ -8,6 +8,8 @@ import {
   type CatalogueItemDocument,
   type CatalogueKind,
 } from './catalogue-item.schema.js';
+import type { SaveCatalogueItem } from './catalogue.schemas.js';
+import { EmptySearch } from './empty-search.schema.js';
 import { matchRank, normalizeSearchText } from './search-text.js';
 
 const maxResults = 8;
@@ -19,11 +21,18 @@ export interface CatalogueItemResponse {
   needsSide: boolean;
 }
 
+export interface CatalogueEntry extends CatalogueItemResponse {
+  active: boolean;
+  searchTerms: string[];
+}
+
 @Injectable()
 export class CatalogueService {
   constructor(
     @InjectModel(CatalogueItem.name)
     private readonly items: Model<CatalogueItem>,
+    @InjectModel(EmptySearch.name)
+    private readonly emptySearches: Model<EmptySearch>,
   ) {}
 
   async search(text: string): Promise<CatalogueItemResponse[]> {
@@ -40,7 +49,7 @@ export class CatalogueService {
       .limit(100)
       .exec();
 
-    return candidates
+    const found = candidates
       .map((item) => ({ item, rank: matchRank(item.searchTerms, query) }))
       .filter((match) => match.rank !== null)
       .sort(
@@ -49,6 +58,53 @@ export class CatalogueService {
       )
       .slice(0, maxResults)
       .map(({ item }) => toResponse(item));
+    if (found.length === 0) await this.rememberEmpty(query);
+    return found;
+  }
+
+  /** Words people typed that found nothing, the most common first. */
+  listEmptySearches(): Promise<EmptySearch[]> {
+    return this.emptySearches.find().sort({ count: -1 }).limit(50).exec();
+  }
+
+  /** Hidden items too, with the words that find them. */
+  async listAll(): Promise<CatalogueEntry[]> {
+    const items = await this.items.find().sort({ kind: -1, nameAr: 1 });
+    return items.map((item) => ({
+      ...toResponse(item),
+      active: item.active,
+      searchTerms: item.searchTerms,
+    }));
+  }
+
+  /** Adds an item, or changes one. Its slug and kind never change. */
+  async save(slug: string, input: SaveCatalogueItem): Promise<void> {
+    const { kind, name, synonyms, needsSide, active } = input;
+    const terms = [name.ar, name.en, ...synonyms].map(normalizeSearchText);
+    await this.items.updateOne(
+      { slug },
+      {
+        $set: {
+          nameAr: name.ar,
+          nameEn: name.en,
+          searchTerms: [...new Set(terms.filter(Boolean))],
+          needsSide,
+          active,
+        },
+        $setOnInsert: { kind },
+      },
+      { upsert: true, runValidators: true },
+    );
+  }
+
+  /** Never keeps numbers, which could be a phone or an ID. */
+  private async rememberEmpty(text: string): Promise<void> {
+    if (text.length < 3 || text.length > 40 || /\d{5}/.test(text)) return;
+    await this.emptySearches.updateOne(
+      { text },
+      { $inc: { count: 1 }, $set: { lastAt: new Date() } },
+      { upsert: true },
+    );
   }
 
   async list(kind: CatalogueKind): Promise<CatalogueItemResponse[]> {
