@@ -15,6 +15,7 @@ Everything lives in `/var/www/yanocare` on the VPS, separate from other projects
 cd /var/www/yanocare/api
 bash deploy/setup.sh        # once
 bash deploy/deploy.sh all   # every release: api, web or all
+bash deploy/twilio.sh AC... YanoCare   # text messages. Asks for the key and the test numbers
 ```
 
 The first time, also copy `deploy/nginx/*` to `/etc/nginx/sites-available`, link them in

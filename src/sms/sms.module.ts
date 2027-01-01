@@ -4,9 +4,18 @@ import type { Env } from '../config/env.schema.js';
 import { ConsoleSmsSender } from './console-sms-sender.js';
 import { SmsSender } from './sms-sender.js';
 import { UnavailableSmsSender } from './unavailable-sms-sender.js';
+import { TestNumbersSmsSender } from './test-numbers-sms-sender.js';
 import { TwilioSmsSender } from './twilio-sms-sender.js';
 
 function createSender(config: ConfigService<Env, true>): SmsSender {
+  const supplier = createSupplier(config);
+  const testNumbers = config.get('SMS_TEST_NUMBERS', { infer: true });
+  return testNumbers
+    ? new TestNumbersSmsSender(supplier, testNumbers)
+    : supplier;
+}
+
+function createSupplier(config: ConfigService<Env, true>): SmsSender {
   const get = <K extends keyof Env>(name: K) =>
     config.get(name, { infer: true });
   switch (get('SMS_PROVIDER')) {
