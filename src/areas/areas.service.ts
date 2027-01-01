@@ -24,10 +24,17 @@ export class AreasService {
   }
 
   async namesById(): Promise<Map<string, LocalizedText>> {
-    const areas = await this.areas.listActive();
     return new Map(
-      areas.map((a) => [a._id.toString(), { ar: a.nameAr, en: a.nameEn }]),
+      [...(await this.activeById())].map(([id, area]) => [
+        id,
+        { ar: area.nameAr, en: area.nameEn },
+      ]),
     );
+  }
+
+  async activeById(): Promise<Map<string, AreaDocument>> {
+    const areas = await this.areas.listActive();
+    return new Map(areas.map((area) => [area._id.toString(), area]));
   }
 
   async requireBySlug(slug: string): Promise<AreaDocument> {

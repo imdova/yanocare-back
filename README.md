@@ -40,7 +40,10 @@ npm run admin:add -- 01012345678
 | `GET /services/:slug?area=` | One service |
 | `POST /service-interests` | "Tell me when this opens in my area" |
 | `GET /catalogue/search?q=` | Tests and scans by Arabic or English name |
+| `GET /catalogue/items?kind=` | Every test or every scan |
 | `GET /catalogue/items/:slug` | One test or scan |
+| `GET /places`, `GET /places/:id` | Places with a checked licence, without their phone |
+| `POST /enquiries` | A message, or a place that wants to join. Staff answer at `/ops/enquiries` |
 | `POST /auth/code`, `POST /auth/verify` | Sign in with a code sent to the mobile |
 | `POST /auth/staff/password`, `POST /auth/staff/open` | The staff password, the first time and after that |
 | `GET /auth/me`, `POST /auth/sign-out` | The signed-in person |

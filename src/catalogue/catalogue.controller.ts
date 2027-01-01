@@ -2,10 +2,13 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { z } from 'zod';
 import { slugSchema } from '../shared/slug.schema.js';
+import { catalogueKinds } from './catalogue-item.schema.js';
 import {
   CatalogueService,
   type CatalogueItemResponse,
 } from './catalogue.service.js';
+
+const listQuerySchema = z.object({ kind: z.enum(catalogueKinds) });
 
 const searchQuerySchema = z.object({ q: z.string().max(80) });
 
@@ -20,6 +23,15 @@ export class CatalogueController {
     query: z.infer<typeof searchQuerySchema>,
   ): Promise<CatalogueItemResponse[]> {
     return this.catalogue.search(query.q);
+  }
+
+  @Get('items')
+  @ApiOperation({ summary: 'Every test or every scan, by Arabic name' })
+  list(
+    @Query({ schema: listQuerySchema })
+    { kind }: z.infer<typeof listQuerySchema>,
+  ): Promise<CatalogueItemResponse[]> {
+    return this.catalogue.list(kind);
   }
 
   @Get('items/:slug')
