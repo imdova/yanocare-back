@@ -27,6 +27,8 @@ export const envSchema = z
     PORT: z.coerce.number().int().positive().default(4000),
     MONGODB_URI: z.string().startsWith('mongodb'),
     CORS_ORIGINS: originList,
+    /** Address of the website, used in links sent to patients. */
+    SITE_URL: z.url().default('http://localhost:3000'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(120),
     AUTH_SECRET: secretKey,

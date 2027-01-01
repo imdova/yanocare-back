@@ -1,0 +1,56 @@
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiOperation } from '@nestjs/swagger';
+import { CurrentUser } from '../auth/current-user.decorator.js';
+import { SessionGuard } from '../auth/session.guard.js';
+import type { UserDocument } from '../auth/user.schema.js';
+import { ApiException } from '../infrastructure/http/api-error.js';
+import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
+import { objectIdSchema } from '../shared/object-id.schema.js';
+import { toOffersResponse, type OffersResponse } from './offers.response.js';
+import { OffersService } from './offers.service.js';
+
+@Controller('requests/:reference/offers')
+@UseGuards(SessionGuard)
+export class OffersController {
+  constructor(private readonly offers: OffersService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Up to three offers for my request' })
+  async get(
+    @CurrentUser() user: UserDocument,
+    @Param('reference', { schema: referenceSchema }) reference: string,
+  ): Promise<OffersResponse> {
+    const quote = await this.offers.getCurrent(user._id, reference);
+    if (!quote) throw new ApiException('offers_not_ready');
+    return toOffersResponse(quote);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Ask for new prices' })
+  refresh(
+    @CurrentUser() user: UserDocument,
+    @Param('reference', { schema: referenceSchema }) reference: string,
+  ): Promise<void> {
+    return this.offers.refresh(user._id, reference);
+  }
+
+  @Post(':offerId/accept')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Choose an offer' })
+  accept(
+    @CurrentUser() user: UserDocument,
+    @Param('reference', { schema: referenceSchema }) reference: string,
+    @Param('offerId', { schema: objectIdSchema }) offerId: string,
+  ): Promise<void> {
+    return this.offers.accept(user._id, reference, offerId);
+  }
+}

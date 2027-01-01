@@ -1,0 +1,145 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import type { Model, Types } from 'mongoose';
+import { BookingsRepository } from '../bookings/bookings.repository.js';
+import { ApiException } from '../infrastructure/http/api-error.js';
+import { itemKey } from '../lab-scan-requests/item-key.js';
+import { LabScanRequestsService } from '../lab-scan-requests/lab-scan-requests.service.js';
+import {
+  RequestWorkflow,
+  requireStatus,
+  type RequestChange,
+} from '../lab-scan-requests/request-workflow.js';
+import { PatientNotifier } from '../notifications/patient-notifier.js';
+import { OfferBuilder } from './offer-builder.js';
+import type { SendOffers } from './offers.schemas.js';
+import { Quote, type QuoteDocument } from './quote.schema.js';
+
+@Injectable()
+export class OffersService {
+  constructor(
+    @InjectModel(Quote.name) private readonly quotes: Model<Quote>,
+    private readonly requests: LabScanRequestsService,
+    private readonly workflow: RequestWorkflow,
+    private readonly bookings: BookingsRepository,
+    private readonly builder: OfferBuilder,
+    private readonly notifier: PatientNotifier,
+  ) {}
+
+  /** The newest offers, while the patient can still choose from them. */
+  async getCurrent(
+    userId: Types.ObjectId,
+    reference: string,
+  ): Promise<QuoteDocument | null> {
+    const request = await this.requests.get(userId, reference);
+    if (request.status !== 'quoted') return null;
+    return this.newest(request._id);
+  }
+
+  /** Locks the offers and sends them. Sending again creates a new version. */
+  async send(
+    actorUserId: Types.ObjectId,
+    reference: string,
+    input: SendOffers,
+  ): Promise<QuoteDocument> {
+    const expiresAt = new Date(input.expiresAt);
+    if (expiresAt.getTime() <= Date.now()) {
+      throw new ApiException('slot_invalid');
+    }
+    const { quote, request } = await this.workflow.change(
+      { reference },
+      async (change) => {
+        const { request, session } = change;
+        requireStatus(request, 'submitted', 'in_review', 'quoted');
+        // Items already booked elsewhere stay booked and are not offered again.
+        const booked = await this.bookings.activeItemKeys(request._id, session);
+        const wanted = request.items.filter((i) => !booked.has(itemKey(i)));
+        const offers = await Promise.all(
+          input.offers.map((offer) =>
+            this.builder.build(offer, request, wanted),
+          ),
+        );
+        const earlier = await this.newest(request._id, change);
+        const [quote] = await this.quotes.create(
+          [
+            {
+              requestId: request._id,
+              version: (earlier?.version ?? 0) + 1,
+              offers,
+              expiresAt,
+              sentByUserId: actorUserId,
+            },
+          ],
+          { session },
+        );
+        request.offersExpireAt = expiresAt;
+        await this.workflow.moveTo(
+          change,
+          'quoted',
+          actorUserId,
+          `offers v${quote.version}`,
+        );
+        return { quote, request };
+      },
+    );
+    await this.notifier.notify(request, 'offers_ready');
+    return quote;
+  }
+
+  /** Choosing the same offer again changes nothing. */
+  async accept(
+    userId: Types.ObjectId,
+    reference: string,
+    offerId: string,
+  ): Promise<void> {
+    await this.workflow.change({ userId, reference }, async (change) => {
+      const { request, session } = change;
+      const quote = await this.newest(request._id, change);
+      if (quote?.acceptedOfferId?.toString() === offerId) return;
+      requireStatus(request, 'quoted');
+      const offer = quote?.offers.find((o) => o._id.toString() === offerId);
+      // The offers changed after the patient opened the page.
+      if (!quote || !offer) throw new ApiException('request_changed');
+      const firstSlot = Math.min(...offer.visits.map((v) => +v.slotAt));
+      if (Math.min(+quote.expiresAt, firstSlot) <= Date.now()) {
+        throw new ApiException('offers_expired');
+      }
+      quote.acceptedOfferId = offer._id;
+      await quote.save({ session });
+      await this.bookings.createForVisits(
+        request,
+        quote._id,
+        offer.visits,
+        session,
+      );
+      request.offersExpireAt = undefined;
+      await this.workflow.moveTo(change, 'accepted', userId);
+    });
+  }
+
+  /** Sends expired offers back to operations for new prices. */
+  async refresh(userId: Types.ObjectId, reference: string): Promise<void> {
+    await this.workflow.change({ userId, reference }, async (change) => {
+      const { request } = change;
+      requireStatus(request, 'quoted');
+      request.offersExpireAt = undefined;
+      await this.workflow.moveTo(
+        change,
+        'in_review',
+        userId,
+        'patient asked for new prices',
+      );
+    });
+  }
+
+  private newest(
+    requestId: Types.ObjectId,
+    change?: RequestChange,
+  ): Promise<QuoteDocument | null> {
+    return this.quotes
+      .findOne({ requestId })
+      .sort({ version: -1 })
+      .session(change?.session ?? null)
+      .exec();
+  }
+}

@@ -3,7 +3,6 @@ import type { Types } from 'mongoose';
 import { AreasService } from '../areas/areas.service.js';
 import { CareServicesService } from '../care-services/care-services.service.js';
 import type { CatalogueKind } from '../catalogue/catalogue-item.schema.js';
-import { CatalogueService } from '../catalogue/catalogue.service.js';
 import { isDuplicateKey } from '../infrastructure/database/is-duplicate-key.js';
 import { PrivateFiles } from '../infrastructure/files/private-files.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
@@ -15,6 +14,7 @@ import {
   type CreateLabScanRequest,
 } from './lab-scan-requests.schemas.js';
 import { readPrescriptionFiles } from './prescription-file.js';
+import { RequestedItemsService } from './requested-items.service.js';
 
 const serviceOfKind: Record<CatalogueKind, string> = {
   test: 'lab-tests',
@@ -25,7 +25,7 @@ const serviceOfKind: Record<CatalogueKind, string> = {
 export class LabScanRequestsService {
   constructor(
     private readonly requests: LabScanRequestsRepository,
-    private readonly catalogue: CatalogueService,
+    private readonly items: RequestedItemsService,
     private readonly services: CareServicesService,
     private readonly areas: AreasService,
     private readonly files: PrivateFiles,
@@ -48,7 +48,7 @@ export class LabScanRequestsService {
     }
     const files = readPrescriptionFiles(photos);
     const area = await this.areas.requireBySlug(input.area);
-    const items = await this.readItems(input.items);
+    const items = await this.items.read(input.items);
     await this.requireOpen(
       input.area,
       items.map((item) => item.kind),
@@ -107,21 +107,6 @@ export class LabScanRequestsService {
     const request = await this.requests.findForUser(userId, reference);
     if (!request) throw new ApiException('request_not_found');
     return request;
-  }
-
-  private async readItems(chosen: CreateLabScanRequest['items']) {
-    const items = await this.catalogue.requireAll(chosen.map((i) => i.slug));
-    return items.map(({ slug, kind, nameAr, nameEn, needsSide }, index) => {
-      const { side } = chosen[index];
-      if (needsSide && !side) throw new ApiException('side_required');
-      return {
-        slug,
-        kind,
-        nameAr,
-        nameEn,
-        ...(needsSide ? { side } : {}),
-      };
-    });
   }
 
   /** A photo may hold both kinds, so it needs at least one of them to be open. */

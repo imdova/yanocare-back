@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { slugSchema } from '../shared/slug.schema.js';
+import { itemKey } from './item-key.js';
 import { bodySides } from './lab-scan-request.schema.js';
-import { isBookableDate } from './preferred-date.js';
+import { isBookableDate } from '../shared/cairo-date.js';
+import { clarificationAnswers } from './clarification.schema.js';
 
 /** Change these together with the sentences shown on the website. */
 export const healthConsentVersions = {
@@ -15,16 +17,24 @@ const itemSchema = z.strictObject({
   side: z.enum(bodySides).optional(),
 });
 
+export type ItemChoice = z.infer<typeof itemSchema>;
+
+export const requestedItemsSchema = z
+  .array(itemSchema)
+  .max(30)
+  .refine(
+    (items) => new Set(items.map(itemKey)).size === items.length,
+    'Repeated item',
+  );
+
+export const answerSchema = z.strictObject({
+  answer: z.enum(clarificationAnswers),
+});
+export type Answer = z.infer<typeof answerSchema>;
+
 const requestSchema = z.strictObject({
   submissionId: z.uuid(),
-  items: z
-    .array(itemSchema)
-    .max(30)
-    .refine(
-      (items) =>
-        new Set(items.map((i) => i.slug + i.side)).size === items.length,
-      'Repeated item',
-    ),
+  items: requestedItemsSchema,
   area: slugSchema,
   preferredDate: z.iso
     .date()

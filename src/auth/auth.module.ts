@@ -9,6 +9,7 @@ import { SessionsService } from './sessions.service.js';
 import { SignInCode, SignInCodeSchema } from './sign-in-code.schema.js';
 import { SignInCodeService } from './sign-in-code.service.js';
 import { User, UserSchema } from './user.schema.js';
+import { UsersService } from './users.service.js';
 
 @Module({
   imports: [
@@ -20,7 +21,13 @@ import { User, UserSchema } from './user.schema.js';
     ]),
   ],
   controllers: [AuthController],
-  providers: [AuthService, SignInCodeService, SessionsService, SessionGuard],
-  exports: [SessionsService, SessionGuard],
+  providers: [
+    UsersService,
+    AuthService,
+    SignInCodeService,
+    SessionsService,
+    SessionGuard,
+  ],
+  exports: [UsersService, SessionsService, SessionGuard],
 })
 export class AuthModule {}

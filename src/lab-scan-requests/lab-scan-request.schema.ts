@@ -4,6 +4,7 @@ import {
   catalogueKinds,
   type CatalogueKind,
 } from '../catalogue/catalogue-item.schema.js';
+import { Clarification, ClarificationSchema } from './clarification.schema.js';
 import { requestStatuses, type RequestStatus } from './request-status.js';
 
 export const bodySides = ['right', 'left'] as const;
@@ -66,6 +67,17 @@ export class LabScanRequest {
 
   @Prop({ type: String, required: true, enum: requestStatuses })
   status: RequestStatus;
+
+  @Prop({ type: [ClarificationSchema], required: true, default: [] })
+  clarifications: Clarification[];
+
+  /** Set while the patient can choose an offer. */
+  @Prop({ type: Date })
+  offersExpireAt?: Date;
+
+  /** Goes up with every change. See `RequestWorkflow.change`. */
+  @Prop({ type: Number, required: true, default: 0 })
+  revision: number;
 
   createdAt: Date;
 }
