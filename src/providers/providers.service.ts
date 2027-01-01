@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import type { Connection, Model, QueryFilter, Types } from 'mongoose';
+import { InjectModel } from '@nestjs/mongoose';
+import type { Model, QueryFilter, Types } from 'mongoose';
 import { ApiException } from '../infrastructure/http/api-error.js';
+import { cairoDate } from '../shared/cairo-date.js';
 import { Branch, type BranchDocument } from './branch.schema.js';
 import { Provider, type ProviderDocument } from './provider.schema.js';
 
@@ -10,10 +11,25 @@ export interface BranchOfProvider {
   provider: ProviderDocument;
 }
 
+export type NewPlace = Pick<
+  Provider,
+  'type' | 'nameAr' | 'nameEn' | 'licenceNumber'
+>;
+export type BranchDetails = Pick<
+  Branch,
+  | 'areaId'
+  | 'nameAr'
+  | 'nameEn'
+  | 'addressAr'
+  | 'addressEn'
+  | 'phone'
+  | 'latitude'
+  | 'longitude'
+>;
+
 @Injectable()
 export class ProvidersService {
   constructor(
-    @InjectConnection() private readonly connection: Connection,
     @InjectModel(Branch.name) private readonly branches: Model<Branch>,
     @InjectModel(Provider.name) private readonly providers: Model<Provider>,
   ) {}
@@ -36,27 +52,31 @@ export class ProvidersService {
     });
   }
 
-  /** A new place, with its first branch. It cannot be offered until verified. */
-  async add(
-    provider: Provider,
-    branch: Omit<Branch, 'providerId' | 'verified'>,
-  ): Promise<void> {
-    await this.connection.transaction(async (session) => {
-      const [saved] = await this.providers.create([provider], { session });
-      await this.branches.create([{ ...branch, providerId: saved._id }], {
-        session,
-      });
-    });
+  async require(id: string): Promise<ProviderDocument> {
+    const provider = await this.providers.findById(id);
+    if (!provider) throw new ApiException('place_not_found');
+    return provider;
   }
 
-  /** Another branch of a place that is already here. */
-  async addBranch(
-    providerId: string,
-    branch: Omit<Branch, 'providerId' | 'verified'>,
-  ): Promise<void> {
-    const provider = await this.providers.findById(providerId);
-    if (!provider) throw new ApiException('branch_not_found');
+  list(): Promise<ProviderDocument[]> {
+    return this.providers.find().sort({ createdAt: -1 }).exec();
+  }
+
+  /** It has no branch yet, and cannot be offered until one is verified. */
+  async add(provider: NewPlace): Promise<Types.ObjectId> {
+    return (await this.providers.create(provider))._id;
+  }
+
+  async addBranch(providerId: string, branch: BranchDetails): Promise<void> {
+    const provider = await this.require(providerId);
     await this.branches.create({ ...branch, providerId: provider._id });
+  }
+
+  async changeBranch(id: string, details: BranchDetails): Promise<void> {
+    const branch = await this.branches.findByIdAndUpdate(id, details, {
+      runValidators: true,
+    });
+    if (!branch) throw new ApiException('branch_not_found');
   }
 
   async setVisitDetails(
@@ -69,9 +89,29 @@ export class ProvidersService {
     await branch.save();
   }
 
-  async setVerified(id: string, verified: boolean): Promise<Types.ObjectId> {
-    const branch = await this.branches.findByIdAndUpdate(id, { verified });
+  /** The licence is checked by a person. This only refuses what is missing. */
+  async setVerified(id: string, verified: boolean): Promise<void> {
+    const branch = await this.branches.findById(id);
     if (!branch) throw new ApiException('branch_not_found');
-    return branch._id;
+    if (verified) {
+      const provider = await this.require(branch.providerId.toString());
+      if (!hasValidLicence(provider)) {
+        throw new ApiException('licence_incomplete');
+      }
+    }
+    branch.set({ verified, closedAt: verified ? undefined : new Date() });
+    await branch.save();
   }
+}
+
+/** The number, a photo of it, and a date that has not passed. */
+export function hasValidLicence(
+  { licenceNumber, licenceEndsOn, papers }: Provider,
+  today = cairoDate(new Date()),
+): boolean {
+  return (
+    Boolean(licenceNumber) &&
+    (licenceEndsOn ?? '') >= today &&
+    papers.some(({ kind }) => kind === 'licence')
+  );
 }

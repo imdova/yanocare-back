@@ -185,6 +185,20 @@ export const apiErrors = {
       en: 'The offer must cover every item in the request, each at the right kind of place.',
     },
   },
+  place_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مش لاقيين المكان ده.',
+      en: 'We could not find this place.',
+    },
+  },
+  licence_incomplete: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الفرع مش هيفتح قبل الترخيص. اكتب رقمه وتاريخ انتهاء لسه ما جاش، وارفع صورته.',
+      en: 'The branch cannot open before the licence. Add its number, an end date that has not passed, and a photo of it.',
+    },
+  },
   branch_not_found: {
     status: HttpStatus.NOT_FOUND,
     message: {

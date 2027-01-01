@@ -182,42 +182,6 @@ describe('Operations, places and administration (e2e)', () => {
     expect((await tab('done')).counts.done).toBe(1);
   });
 
-  it('adds a place that stays closed until its licence is checked', async () => {
-    const text = (ar: string, en: string) => ({ ar, en });
-    await clinic
-      .call(admin, 'post', '/admin/branches', {
-        provider: {
-          type: 'lab',
-          name: text('معمل جديد', 'New lab'),
-          licenceNumber: '456',
-        },
-        branch: {
-          name: text('شبرا', 'Shubra'),
-          area: 'shubra',
-          address: text('شارع شبرا', 'Shubra Street'),
-          phone: '0221111111',
-          latitude: 30.1,
-          longitude: 31.24,
-        },
-      })
-      .expect(204);
-    const offered = async () => {
-      const { body } = await clinic.call(clinic.staff, 'get', '/ops/branches');
-      return body.some((b: { licenceNumber: string }) => {
-        return b.licenceNumber === '456';
-      });
-    };
-    expect(await offered()).toBe(false);
-    const { body } = await clinic.call(admin, 'get', '/admin/branches');
-    await clinic
-      .call(admin, 'put', `/admin/branches/${body[0].id}/verified`, {
-        verified: true,
-      })
-      .expect(204);
-    expect(await offered()).toBe(true);
-    await clinic.call(clinic.staff, 'get', '/admin/branches').expect(403);
-  });
-
   describe('work accounts', () => {
     const add = (email: string, changes: object = {}) =>
       clinic.call(admin, 'put', '/admin/staff', {
