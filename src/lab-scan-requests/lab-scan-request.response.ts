@@ -1,6 +1,7 @@
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import type {
   BodySide,
+  Contrast,
   LabScanRequestDocument,
   RequestedItem,
 } from './lab-scan-request.schema.js';
@@ -11,6 +12,7 @@ export interface ItemResponse {
   kind: string;
   name: LocalizedText;
   side: BodySide | null;
+  contrast: Contrast | null;
 }
 
 export interface LabScanRequestResponse {
@@ -31,6 +33,7 @@ export function toItemResponse(item: RequestedItem): ItemResponse {
     kind: item.kind,
     name: { ar: item.nameAr, en: item.nameEn },
     side: item.side ?? null,
+    contrast: item.contrast ?? null,
   };
 }
 

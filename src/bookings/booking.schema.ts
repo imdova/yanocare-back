@@ -1,5 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types, type HydratedDocument } from 'mongoose';
+import {
+  SafetyAnswers,
+  SafetyAnswersSchema,
+} from '../safety-questions/safety-answers.schema.js';
 import { Visit, VisitSchema } from '../visits/visit.schema.js';
 import { bookingStatuses, type BookingStatus } from './booking-status.js';
 
@@ -105,6 +109,10 @@ export class Booking {
   /** When the message of the evening before was sent. */
   @Prop({ type: Date })
   remindedAt?: Date;
+
+  /** Only for scans that ask for it. */
+  @Prop({ type: SafetyAnswersSchema })
+  safety?: SafetyAnswers;
 
   @Prop({ type: VisitFeedbackSchema })
   feedback?: VisitFeedback;

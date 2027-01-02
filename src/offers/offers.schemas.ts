@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bodySides } from '../lab-scan-requests/lab-scan-request.schema.js';
+import { safetyRepliesSchema } from '../safety-questions/safety-questions.schemas.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 
@@ -37,5 +38,11 @@ export const sendOffersSchema = z.strictObject({
     .min(1)
     .max(3),
 });
+/** Nothing is sent when the offer asks no safety questions. */
+export const acceptOfferSchema = z
+  .strictObject({ safety: safetyRepliesSchema.optional() })
+  .default({});
+export type AcceptOffer = z.infer<typeof acceptOfferSchema>;
+
 export type SendOffers = z.infer<typeof sendOffersSchema>;
 export type OfferInput = SendOffers['offers'][number];

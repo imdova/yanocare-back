@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import type { BodySide } from '../lab-scan-requests/lab-scan-request.schema.js';
+import type {
+  BodySide,
+  Contrast,
+} from '../lab-scan-requests/lab-scan-request.schema.js';
 import {
   providerTypes,
   type ProviderType,
@@ -20,6 +23,9 @@ export class VisitLine {
 
   @Prop({ type: String })
   side?: BodySide;
+
+  @Prop({ type: String })
+  contrast?: Contrast;
 
   /** Whole piastres. Empty means the branch does not offer this item. */
   @Prop({ type: Number, min: 1, validate: Number.isInteger })

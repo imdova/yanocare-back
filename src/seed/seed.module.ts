@@ -11,6 +11,10 @@ import {
   CatalogueItem,
   CatalogueItemSchema,
 } from '../catalogue/catalogue-item.schema.js';
+import {
+  SafetyQuestionSet,
+  SafetyQuestionSetSchema,
+} from '../safety-questions/safety-question-set.schema.js';
 import { SeedService } from './seed.service.js';
 
 /** Imports the whole app so every collection's indexes are known. */
@@ -22,6 +26,7 @@ import { SeedService } from './seed.service.js';
       { name: Area.name, schema: AreaSchema },
       { name: CareService.name, schema: CareServiceSchema },
       { name: CatalogueItem.name, schema: CatalogueItemSchema },
+      { name: SafetyQuestionSet.name, schema: SafetyQuestionSetSchema },
     ]),
   ],
   providers: [SeedService],

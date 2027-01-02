@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -15,6 +16,8 @@ import { ApiException } from '../infrastructure/http/api-error.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import { RequestsToPrice } from '../lab-scan-requests/requests-to-price.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
+import { SafetyQuestionsService } from '../safety-questions/safety-questions.service.js';
+import { acceptOfferSchema, type AcceptOffer } from './offers.schemas.js';
 import { toOffersResponse, type OffersResponse } from './offers.response.js';
 import { OffersService } from './offers.service.js';
 
@@ -24,6 +27,7 @@ export class OffersController {
   constructor(
     private readonly offers: OffersService,
     private readonly requestsToPrice: RequestsToPrice,
+    private readonly safety: SafetyQuestionsService,
   ) {}
 
   @Get()
@@ -34,7 +38,7 @@ export class OffersController {
   ): Promise<OffersResponse> {
     const quote = await this.offers.getCurrent(user._id, reference);
     if (!quote) throw new ApiException('offers_not_ready');
-    return toOffersResponse(quote);
+    return toOffersResponse(quote, await this.safety.approved());
   }
 
   @Post('refresh')
@@ -55,7 +59,8 @@ export class OffersController {
     @CurrentUser() user: UserDocument,
     @Param('reference', { schema: referenceSchema }) reference: string,
     @Param('offerId', { schema: objectIdSchema }) offerId: string,
+    @Body({ schema: acceptOfferSchema }) { safety }: AcceptOffer,
   ): Promise<void> {
-    return this.offers.accept(user._id, reference, offerId);
+    return this.offers.accept(user._id, reference, offerId, safety);
   }
 }

@@ -2,6 +2,10 @@ import {
   toVisitResponse,
   type VisitResponse,
 } from '../visits/visit.response.js';
+import {
+  toSafetyResponse,
+  type SafetyResponse,
+} from '../safety-questions/safety.response.js';
 import type { BookingStatus } from './booking-status.js';
 import type { BookingDocument } from './booking.schema.js';
 
@@ -17,6 +21,8 @@ export interface StaffBookingResponse extends VisitResponse {
   /** For a sample taken at home, after the place confirms. */
   homeVisit: { address: string; mobile: string } | null;
   feedback: { visited: boolean; priceMatched: boolean | null } | null;
+  /** Null when the visit asked no safety questions. */
+  safety: SafetyResponse | null;
 }
 
 /** What a place may learn about the patient once it confirms. */
@@ -48,6 +54,7 @@ export function toStaffBookingResponse(
       isAtHome && known?.homeAddress
         ? { address: known.homeAddress, mobile: known.mobile }
         : null,
+    safety: toSafetyResponse(booking.safety),
     feedback: feedback
       ? {
           visited: feedback.visited,

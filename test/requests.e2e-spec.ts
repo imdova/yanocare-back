@@ -210,6 +210,11 @@ describe('Sign-in, search and requests (e2e)', () => {
         { items: [{ slug: 'knee-mri' }] },
         'side_required',
       ],
+      [
+        'an MRI that may need contrast',
+        { items: [{ slug: 'knee-mri', side: 'right' }] },
+        'contrast_required',
+      ],
       ['an unknown item', { items: [{ slug: 'nope' }] }, 'item_not_found'],
       ['no health consent', { healthConsent: false }, 'validation_failed'],
       [

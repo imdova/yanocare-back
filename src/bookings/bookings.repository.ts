@@ -3,7 +3,6 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model, Types } from 'mongoose';
 import { itemKey } from '../lab-scan-requests/item-key.js';
 import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
-import type { Visit } from '../visits/visit.schema.js';
 import { activeStatuses, type BookingStatus } from './booking-status.js';
 import { Booking, type BookingDocument } from './booking.schema.js';
 
@@ -143,11 +142,18 @@ export class BookingsRepository {
     );
   }
 
+  /** What the patient told the places about their health. */
+  async eraseSafety(
+    filter: { userId: Types.ObjectId } | { requestId: Types.ObjectId },
+  ): Promise<void> {
+    await this.bookings.updateMany(filter, { $unset: { safety: 1 } });
+  }
+
   /** Codes carry on from earlier bookings: -A, -B, then -C after a decline. */
   async createForVisits(
     request: LabScanRequestDocument,
     quoteId: Types.ObjectId,
-    visits: Visit[],
+    visits: Pick<Booking, 'visit' | 'safety'>[],
     session: ClientSession,
   ): Promise<void> {
     const earlier = await this.bookings
@@ -155,12 +161,13 @@ export class BookingsRepository {
       .session(session);
     const number = request.reference.replace('YC-', '');
     await this.bookings.insertMany(
-      visits.map((visit, index) => ({
+      visits.map(({ visit, safety }, index) => ({
         code: `${number}-${String.fromCharCode(65 + earlier + index)}`,
         requestId: request._id,
         userId: request.userId,
         quoteId,
         visit,
+        safety,
         status: 'awaiting',
         askedAt: new Date(),
       })),

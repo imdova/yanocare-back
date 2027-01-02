@@ -49,6 +49,12 @@ export class PriceListOffersService implements OnModuleInit {
     const request = await this.find(reference);
     const isWaiting = ['submitted', 'in_review'].includes(request.status);
     if (!isWaiting || request.attachmentCount > 0) return;
+    // Price lists hold the price without contrast.
+    if (
+      request.items.some(({ contrast }) => contrast && contrast !== 'without')
+    ) {
+      return;
+    }
     const input = await this.suggestFor(request);
     if (input.offers.length > 0) await this.offers.publish(reference, input);
   }

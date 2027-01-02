@@ -24,6 +24,9 @@ export class OfferBuilder {
     request: LabScanRequestDocument,
     wanted: RequestedItem[],
   ): Promise<Omit<Offer, '_id'>> {
+    if (wanted.some(({ contrast }) => contrast === 'unsure')) {
+      throw new ApiException('contrast_unknown');
+    }
     const given = input.visits.flatMap((v) => v.lines.map(itemKey)).sort();
     const expected = wanted.map(itemKey).sort();
     if (given.join() !== expected.join()) {
@@ -59,6 +62,7 @@ export class OfferBuilder {
         nameAr: item.nameAr,
         nameEn: item.nameEn,
         side: item.side,
+        contrast: item.contrast,
         price: line.price ?? undefined,
       };
     });

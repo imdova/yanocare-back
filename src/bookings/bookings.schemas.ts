@@ -10,6 +10,8 @@ export type Reschedule = z.infer<typeof rescheduleSchema>;
 
 export const slotSchema = z.strictObject({
   slotAt: z.iso.datetime({ offset: true }),
+  /** The place read the answers about safety. */
+  safetyReviewed: z.boolean().default(false),
 });
 export type Slot = z.infer<typeof slotSchema>;
 

@@ -168,6 +168,7 @@ function describe(
     case 'interests_exported':
       return { about: null, to: null };
     case 'rules_changed':
+    case 'safety_changed':
       return { about: null, to: entity };
     case 'service_changed': {
       const [service, area, state] = entity.split(' ');

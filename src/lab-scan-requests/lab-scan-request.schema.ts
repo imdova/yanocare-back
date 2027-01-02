@@ -10,6 +10,10 @@ import { requestStatuses, type RequestStatus } from './request-status.js';
 export const bodySides = ['right', 'left'] as const;
 export type BodySide = (typeof bodySides)[number];
 
+/** As the prescription says. `unsure` has to be settled before any price. */
+export const contrastChoices = ['with', 'without', 'unsure'] as const;
+export type Contrast = (typeof contrastChoices)[number];
+
 /** Names are copied, so a later catalogue edit does not change an old request. */
 @Schema({ _id: false })
 export class RequestedItem {
@@ -27,6 +31,10 @@ export class RequestedItem {
 
   @Prop({ type: String, enum: bodySides })
   side?: BodySide;
+
+  /** Only for a scan that can be done both ways. */
+  @Prop({ type: String, enum: contrastChoices })
+  contrast?: Contrast;
 }
 const RequestedItemSchema = SchemaFactory.createForClass(RequestedItem);
 

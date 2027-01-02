@@ -8,6 +8,7 @@ import { ProvidersModule } from '../providers/providers.module.js';
 import { OfferBuilder } from './offer-builder.js';
 import { OffersController } from './offers.controller.js';
 import { OffersService } from './offers.service.js';
+import { SafetyQuestionsModule } from '../safety-questions/safety-questions.module.js';
 import { Quote, QuoteSchema } from './quote.schema.js';
 
 @Module({
@@ -17,6 +18,7 @@ import { Quote, QuoteSchema } from './quote.schema.js';
     LabScanRequestsModule,
     NotificationsModule,
     ProvidersModule,
+    SafetyQuestionsModule,
     MongooseModule.forFeature([{ name: Quote.name, schema: QuoteSchema }]),
   ],
   controllers: [OffersController],
