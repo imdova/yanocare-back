@@ -243,7 +243,7 @@ describe('Doctors and appointments (e2e)', () => {
     await save(manager).expect(204);
 
     const own = await call(manager, 'get', '/clinic/schedules').expect(200);
-    expect(own.body).toMatchObject([{ id: practiceId }]);
+    expect(own.body).toMatchObject([{ id: practiceId, isOpen: true }]);
     const theirs = await call(other, 'get', '/clinic/schedules').expect(200);
     expect(theirs.body).toEqual([]);
   });
