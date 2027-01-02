@@ -1,10 +1,18 @@
 import type { Types } from 'mongoose';
 import type { AuditEntry } from '../audit/audit.service.js';
 import { onePerSitting } from '../audit/one-per-sitting.js';
-import type { MedicineOrder, OrderStatus } from './medicine-order.schema.js';
+import type {
+  MedicineOrder,
+  OrderEvent,
+  OrderStatus,
+} from './medicine-order.schema.js';
 
 export type OrderStepKind =
-  OrderStatus | 'photos_viewed' | 'return_asked' | 'return_answered';
+  | OrderStatus
+  | 'declined'
+  | 'photos_viewed'
+  | 'return_asked'
+  | 'return_answered';
 
 export interface OrderStep {
   kind: OrderStepKind;
@@ -12,9 +20,13 @@ export interface OrderStep {
   actorUserId: Types.ObjectId;
   /** The pharmacy it was sent to. */
   branchId?: Types.ObjectId;
-  /** Free text, or the key of a reason to cancel. */
+  /** Free text, or the key of a reason to cancel or decline. */
   note: string | null;
 }
+
+/** Back with our team, because this pharmacy cannot prepare it. */
+export const isDecline = ({ to, branchId }: OrderEvent) =>
+  to === 'submitted' && branchId !== undefined;
 
 /** Everything that happened to one order, oldest first. */
 export function orderSteps(
@@ -26,12 +38,12 @@ export function orderSteps(
   views: AuditEntry[],
 ): OrderStep[] {
   const steps: OrderStep[] = [
-    ...events.map(({ to, at, actorUserId, branchId, reason, text }) => ({
-      kind: to,
-      at,
-      actorUserId,
-      branchId,
-      note: text ?? reason ?? null,
+    ...events.map((event) => ({
+      kind: isDecline(event) ? ('declined' as const) : event.to,
+      at: event.at,
+      actorUserId: event.actorUserId,
+      branchId: event.branchId,
+      note: event.text ?? event.reason ?? null,
     })),
     ...onePerSitting(views).map(({ at, actorUserId }) => ({
       kind: 'photos_viewed' as const,

@@ -134,9 +134,9 @@ describe('Medicines and written quotes (e2e)', () => {
       expect(lab.body.error.code).toBe('branch_not_found');
       await assign(pharmacyId).expect(204);
 
-      const rowFor = async (who: string, group = 'open') =>
+      const rowFor = async (who: string, view = 'price') =>
         (
-          await call(who, 'get', `/pharmacy/orders?group=${group}`).expect(200)
+          await call(who, 'get', `/pharmacy/orders?view=${view}`).expect(200)
         ).body.orders.find((o: { reference: string }) =>
           staffPath.endsWith(o.reference),
         );
@@ -168,10 +168,55 @@ describe('Medicines and written quotes (e2e)', () => {
       );
       await accept({ total }).expect(204);
       await accept({ total }).expect(204);
-      expect((await rowFor(pharmacist, 'moving')).patient).toEqual({
+      expect((await rowFor(pharmacist, 'prepare')).patient).toEqual({
         name: 'منى سعيد',
         mobile,
       });
+      for (const step of ['preparing', 'on_the_way', 'delivered']) {
+        await call(pharmacist, 'post', `${staffPath}/steps/${step}`);
+      }
+      // Nothing is left to do, so the pharmacy no longer needs to know.
+      expect(await rowFor(pharmacist, 'done')).toMatchObject({
+        status: 'delivered',
+        patient: null,
+        address: null,
+      });
+    });
+
+    it('goes back to our team when the pharmacy cannot prepare it', async () => {
+      const { staffPath, deskPath, get } = await newOrder();
+      const assign = () =>
+        call(clinic.staff, 'post', `${deskPath}/assign`, {
+          branchId: pharmacyId,
+        }).expect(204);
+      const decline = (who: string, body: object) =>
+        call(who, 'post', `${staffPath}/decline`, body);
+      await assign();
+      await decline(pharmacist, { reason: 'other' }).expect(400);
+      await decline(otherPharmacist, { reason: 'closed' }).expect(404);
+      await decline(pharmacist, { reason: 'out_of_stock' }).expect(204);
+      await decline(pharmacist, { reason: 'closed' }).expect(404);
+      expect(await get()).toMatchObject({
+        status: 'submitted',
+        pharmacy: null,
+      });
+      const { steps, pharmacies } = (
+        await call(clinic.staff, 'get', deskPath).expect(200)
+      ).body;
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'declined',
+        by: 'place',
+        note: 'out_of_stock',
+      });
+      expect(steps.at(-1).pharmacy).not.toBeNull();
+      expect(pharmacies.at(-1)).toMatchObject({
+        id: pharmacyId,
+        hasDeclined: true,
+      });
+      // It can still get it again, when the medicine is back.
+      await assign();
+      await call(pharmacist, 'post', `${staffPath}/price`, answer).expect(204);
+      await decline(pharmacist, { reason: 'closed' }).expect(409);
     });
 
     it('leaves out another brand the patient refused', async () => {

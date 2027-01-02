@@ -5,6 +5,7 @@ import { slugSchema } from '../shared/slug.schema.js';
 import { closeSchema } from '../shared/close.schema.js';
 import {
   cancelReasons,
+  declineReasons,
   deliveryTimes,
   substituteChoices,
 } from './medicine-order.schema.js';
@@ -34,6 +35,9 @@ export type CreateOrder = z.infer<typeof createOrderSchema>;
 
 export const cancelOrderSchema = closeSchema(cancelReasons);
 export type CancelOrder = z.infer<typeof cancelOrderSchema>;
+
+export const declineOrderSchema = closeSchema(declineReasons);
+export type DeclineOrder = z.infer<typeof declineOrderSchema>;
 
 export const assignSchema = z.strictObject({ branchId: objectIdSchema });
 export type Assign = z.infer<typeof assignSchema>;
@@ -79,9 +83,17 @@ export const answerReturnSchema = z.strictObject({
 });
 export type AnswerReturn = z.infer<typeof answerReturnSchema>;
 
-export const orderGroups = ['open', 'moving', 'done'] as const;
-export const orderGroupSchema = z.enum(orderGroups).default('open');
-export type OrderGroup = (typeof orderGroups)[number];
+/** What a pharmacy does next. */
+export const pharmacyViews = [
+  'price',
+  'patient',
+  'prepare',
+  'delivery',
+  'returns',
+  'done',
+] as const;
+export const pharmacyViewSchema = z.enum(pharmacyViews).default('price');
+export type PharmacyView = (typeof pharmacyViews)[number];
 
 /** Whose turn it is. */
 export const orderTurns = [

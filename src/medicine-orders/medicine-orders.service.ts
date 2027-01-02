@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Types, type Connection, type Model, type QueryFilter } from 'mongoose';
+import { Types, type Connection, type Model } from 'mongoose';
 import { AreasService } from '../areas/areas.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { UserDocument } from '../auth/user.schema.js';
@@ -33,15 +33,10 @@ import type {
   AskReturn,
   CancelOrder,
   CreateOrder,
-  OrderGroup,
+  DeclineOrder,
   PriceOrder,
 } from './medicine-orders.schemas.js';
 
-const groups: Record<OrderGroup, OrderStatus[]> = {
-  open: ['submitted', 'checking', 'priced'],
-  moving: ['accepted', 'preparing', 'on_the_way'],
-  done: ['delivered', 'cancelled'],
-};
 /** What the pharmacy does next, one step at a time. */
 const nextStep: Partial<Record<OrderStatus, OrderStatus>> = {
   accepted: 'preparing',
@@ -201,6 +196,20 @@ export class MedicineOrdersService implements OnModuleInit {
     await this.placeNotifier.newRequest(branch._id, '/pharmacy');
   }
 
+  /** This pharmacy cannot prepare it, so our team chooses another one. */
+  async decline(
+    actor: UserDocument,
+    reference: string,
+    details: DeclineOrder,
+  ): Promise<void> {
+    await this.change(this.asPharmacy(actor, reference), actor._id, (order) => {
+      requireStatus(order, 'checking');
+      const { branchId } = order;
+      order.branchId = undefined;
+      return { to: 'submitted', branchId, ...details };
+    });
+  }
+
   /** A licensed pharmacist checked every line. */
   async price(
     actor: UserDocument,
@@ -321,29 +330,6 @@ export class MedicineOrdersService implements OnModuleInit {
       order.markModified('return');
       return order.status;
     });
-  }
-
-  /** A pharmacy sees its own. */
-  async listForPharmacy(
-    { branchIds }: UserDocument,
-    group: OrderGroup,
-  ): Promise<{
-    orders: MedicineOrderDocument[];
-    counts: Record<OrderGroup, number>;
-  }> {
-    const scope: QueryFilter<MedicineOrder> = { branchId: { $in: branchIds } };
-    const count = (name: OrderGroup) =>
-      this.orders.countDocuments({ ...scope, status: { $in: groups[name] } });
-    const [orders, open, moving, done] = await Promise.all([
-      this.orders
-        .find({ ...scope, status: { $in: groups[group] } })
-        .sort({ statusSince: group === 'done' ? -1 : 1 })
-        .limit(100),
-      count('open'),
-      count('moving'),
-      count('done'),
-    ]);
-    return { orders, counts: { open, moving, done } };
   }
 
   /** The view is written down before the photo opens. */

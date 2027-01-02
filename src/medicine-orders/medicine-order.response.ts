@@ -35,14 +35,6 @@ export interface OrderResponse extends Pick<
   return: { items: string[]; reason: string; answer: string | null } | null;
 }
 
-export interface StaffOrderResponse extends OrderResponse {
-  files: { id: string; type: string }[];
-  area: LocalizedText | null;
-  branchId: string | null;
-  /** A pharmacy learns who it is once the patient accepts. */
-  patient: { name: string; mobile: string } | null;
-}
-
 export function toOrderResponse(
   order: MedicineOrderDocument,
   place: BranchOfProvider | undefined,

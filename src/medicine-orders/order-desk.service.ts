@@ -6,10 +6,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { UsersService, type Actor } from '../auth/users.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
-import {
-  TeamRulesService,
-  type Deadline,
-} from '../team-rules/team-rules.service.js';
+import { TeamRulesService } from '../team-rules/team-rules.service.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
 import {
   ProvidersService,
@@ -25,12 +22,8 @@ import {
   type MedicineOrderDocument,
 } from './medicine-order.schema.js';
 import { orderTurns, type OrderTurn } from './medicine-orders.schemas.js';
-import { orderSteps, type OrderStepKind } from './order-steps.js';
-
-const openReturn = {
-  return: { $exists: true },
-  'return.answer': { $exists: false },
-} as const;
+import { dueAtOf, hasOpenReturn, openReturn, sinceOf } from './order-clock.js';
+import { isDecline, orderSteps, type OrderStepKind } from './order-steps.js';
 
 const ordersOf: Record<OrderTurn, QueryFilter<MedicineOrder>> = {
   team: { status: 'submitted' },
@@ -72,6 +65,8 @@ export interface PharmacyChoice {
   isNear: boolean;
   /** Orders that wait for its answer now. */
   waiting: number;
+  /** It could not prepare this order. */
+  hasDeclined: boolean;
 }
 
 export interface OrderFile extends OrderResponse {
@@ -157,7 +152,7 @@ export class OrderDeskService {
         this.areas.namesById(),
         this.records.namesOf([order.patientId]),
         this.users.mobileOf(order.userId),
-        canMove ? this.pharmacies(order.areaId) : [],
+        canMove ? this.pharmacies(order) : [],
         this.places(
           [order, ...steps].flatMap(({ branchId }) => branchId ?? []),
         ),
@@ -188,8 +183,11 @@ export class OrderDeskService {
     };
   }
 
-  /** In the patient's area first, and then the ones with the least to answer. */
-  private async pharmacies(areaId: Types.ObjectId): Promise<PharmacyChoice[]> {
+  /** In the patient's area first, then the least busy. Who declined goes last. */
+  private async pharmacies({
+    areaId,
+    events,
+  }: MedicineOrderDocument): Promise<PharmacyChoice[]> {
     const [places, areas, waiting] = await Promise.all([
       this.providers.listBranches({ verified: true }),
       this.areas.namesById(),
@@ -210,9 +208,15 @@ export class OrderDeskService {
         phone: branch.phone,
         isNear: areaId.equals(branch.areaId),
         waiting: counts.get(branch._id.toString()) ?? 0,
+        hasDeclined: events.some(
+          (event) => isDecline(event) && branch._id.equals(event.branchId),
+        ),
       }))
       .sort(
-        (a, b) => Number(b.isNear) - Number(a.isNear) || a.waiting - b.waiting,
+        (a, b) =>
+          Number(a.hasDeclined) - Number(b.hasDeclined) ||
+          Number(b.isNear) - Number(a.isNear) ||
+          a.waiting - b.waiting,
       );
   }
 
@@ -222,23 +226,6 @@ export class OrderDeskService {
     const places = await this.providers.listBranches({ _id: { $in: ids } });
     return new Map(places.map((place) => [place.branch._id.toString(), place]));
   }
-}
-
-const hasOpenReturn = ({ return: back }: MedicineOrderDocument) =>
-  back !== undefined && back.answer === undefined;
-
-const sinceOf = (order: MedicineOrderDocument) =>
-  hasOpenReturn(order) ? order.return!.askedAt : order.statusSince;
-
-/** After the pharmacy starts to prepare it, nobody promised a time. */
-function dueAtOf(
-  order: MedicineOrderDocument,
-  deadline: Deadline,
-): Date | null {
-  if (hasOpenReturn(order)) return deadline('orderReturn', sinceOf(order));
-  return ['submitted', 'checking', 'priced', 'accepted'].includes(order.status)
-    ? deadline('order', order.statusSince)
-    : null;
 }
 
 const namesOf = ({ provider, branch }: BranchOfProvider) => ({

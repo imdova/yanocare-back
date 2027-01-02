@@ -35,6 +35,15 @@ export type SubstituteChoice = (typeof substituteChoices)[number];
 export const cancelReasons = ['not_found', ...closeReasons] as const;
 export type CancelReason = (typeof cancelReasons)[number];
 
+/** Why a pharmacy gave it back to our team. */
+export const declineReasons = [
+  'out_of_stock',
+  'too_far',
+  'closed',
+  'other',
+] as const;
+export type DeclineReason = (typeof declineReasons)[number];
+
 /** As the patient typed it. */
 @Schema({ _id: false })
 export class WantedMedicine {
@@ -106,13 +115,13 @@ export class OrderEvent {
   @Prop({ type: Date, required: true })
   at: Date;
 
-  /** The pharmacy it was sent to. Missing on events from before this was kept. */
+  /** The pharmacy it was sent to, or the one that gave it back. */
   @Prop({ type: SchemaTypes.ObjectId })
   branchId?: Types.ObjectId;
 
-  /** Only when our team cancelled it. */
-  @Prop({ type: String, enum: cancelReasons })
-  reason?: CancelReason;
+  /** Only when our team cancelled it, or a pharmacy gave it back. */
+  @Prop({ type: String, enum: [...cancelReasons, ...declineReasons] })
+  reason?: CancelReason | DeclineReason;
 
   /** Free text. It can be about the patient, so it goes with the account. */
   @Prop({ type: String })
