@@ -143,6 +143,34 @@ export const apiErrors = {
       en: 'MRI, CT and contrast each need at least one question.',
     },
   },
+  article_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'المقال ده مش موجود.',
+      en: 'This article does not exist.',
+    },
+  },
+  article_exists: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الرابط ده متسجل لمقال تاني.',
+      en: 'Another article already has this link.',
+    },
+  },
+  article_unready: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'المقال لسه ناقصه حاجات قبل النشر.',
+      en: 'The article still needs something before it is published.',
+    },
+  },
+  article_changed: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'المقال اتغير من مكان تاني. افتح الصفحة تاني وراجعه.',
+      en: 'The article was changed somewhere else. Open the page again and check it.',
+    },
+  },
   request_empty: {
     status: HttpStatus.BAD_REQUEST,
     message: {
