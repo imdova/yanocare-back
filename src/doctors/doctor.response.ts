@@ -73,6 +73,8 @@ export interface ScheduleResponse extends PracticeResponse {
   hours: { day: number; from: string; to: string }[];
   minutesPerVisit: number;
   daysOff: string[];
+  /** The licence was checked, and the doctor still works here. */
+  isOpen: boolean;
 }
 
 export function toScheduleResponse(
@@ -87,5 +89,6 @@ export function toScheduleResponse(
     hours: hours.map(({ day, from, to }) => ({ day, from, to })),
     minutesPerVisit,
     daysOff,
+    isOpen: found.doctor.verified && found.practice.active,
   };
 }
