@@ -17,14 +17,11 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
-import { AreasService } from '../areas/areas.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { PatientGuard } from '../auth/patient.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
-import { UsersService } from '../auth/users.service.js';
-import { PatientRecords } from '../lab-scan-requests/patient-records.js';
 import {
   maxPrescriptionBytes,
   maxPrescriptionFiles,
@@ -37,7 +34,6 @@ import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
   toOrderResponse,
   type OrderResponse,
-  type StaffOrderResponse,
 } from './medicine-order.response.js';
 import type { MedicineOrderDocument } from './medicine-order.schema.js';
 import {
@@ -45,17 +41,23 @@ import {
   answerReturnSchema,
   askReturnSchema,
   createOrderSchema,
-  orderGroupSchema,
+  declineOrderSchema,
   orderReferenceSchema,
+  pharmacyViewSchema,
   priceOrderSchema,
   type AcceptOrder,
   type AnswerReturn,
   type AskReturn,
   type CreateOrder,
-  type OrderGroup,
+  type DeclineOrder,
+  type PharmacyView,
   type PriceOrder,
 } from './medicine-orders.schemas.js';
 import { MedicineOrdersService } from './medicine-orders.service.js';
+import {
+  PharmacyDeskService,
+  type PharmacyDesk,
+} from './pharmacy-desk.service.js';
 
 const stepSchema = z.enum(['preparing', 'on_the_way', 'delivered']);
 type Step = z.infer<typeof stepSchema>;
@@ -161,57 +163,17 @@ export class MedicineOrdersController {
 export class PharmacyOrdersController {
   constructor(
     private readonly orders: MedicineOrdersService,
-    private readonly providers: ProvidersService,
-    private readonly records: PatientRecords,
-    private readonly users: UsersService,
-    private readonly areas: AreasService,
+    private readonly desk: PharmacyDeskService,
   ) {}
 
   @Get()
   @Roles('provider')
-  @ApiOperation({ summary: 'Orders by what happens next' })
-  async list(
+  @ApiOperation({ summary: 'Orders by what the pharmacy does next' })
+  list(
     @CurrentUser() user: UserDocument,
-    @Query('group', { schema: orderGroupSchema }) group: OrderGroup,
-  ): Promise<{
-    counts: Record<OrderGroup, number>;
-    orders: StaffOrderResponse[];
-  }> {
-    const { orders, counts } = await this.orders.listForPharmacy(user, group);
-    const [placeOf, names, mobiles, areas] = await Promise.all([
-      placesOf(this.providers, orders),
-      this.records.namesOf(orders.map(({ patientId }) => patientId)),
-      this.users.mobilesOf(orders.map(({ userId }) => userId)),
-      this.areas.namesById(),
-    ]);
-    return {
-      counts,
-      orders: orders.map((order) => {
-        const isKnown = [
-          'accepted',
-          'preparing',
-          'on_the_way',
-          'delivered',
-        ].includes(order.status);
-        const shown = toOrderResponse(order, placeOf(order));
-        return {
-          ...shown,
-          address: isKnown ? shown.address : null,
-          files: order.files.map(({ _id, type }) => ({
-            id: _id.toString(),
-            type,
-          })),
-          area: areas.get(order.areaId.toString()) ?? null,
-          branchId: order.branchId?.toString() ?? null,
-          patient: isKnown
-            ? {
-                name: names.get(order.patientId.toString()) ?? '',
-                mobile: mobiles.get(order.userId.toString()) ?? '',
-              }
-            : null,
-        };
-      }),
-    };
+    @Query('view', { schema: pharmacyViewSchema }) view: PharmacyView,
+  ): Promise<PharmacyDesk> {
+    return this.desk.list(user, view);
   }
 
   @Get(':reference/files/:id')
@@ -226,6 +188,18 @@ export class PharmacyOrdersController {
   ): Promise<StreamableFile> {
     const { content, type } = await this.orders.openFile(user, reference, id);
     return new StreamableFile(content, { type, disposition: 'inline' });
+  }
+
+  @Post(':reference/decline')
+  @Roles('provider')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Give it back, so our team chooses another one' })
+  decline(
+    @CurrentUser() user: UserDocument,
+    @Param('reference', { schema: orderReferenceSchema }) reference: string,
+    @Body({ schema: declineOrderSchema }) input: DeclineOrder,
+  ): Promise<void> {
+    return this.orders.decline(user, reference, input);
   }
 
   @Post(':reference/price')
