@@ -249,6 +249,18 @@ export class PricesService {
       .exec();
   }
 
+  /** What each place offers patients today, without the prices. */
+  async itemsByPlace(): Promise<Map<string, string[]>> {
+    const rows = await this.prices.aggregate<{
+      _id: Types.ObjectId;
+      slugs: string[];
+    }>([
+      { $match: { validTo: null, checkedAt: { $gte: freshSince() } } },
+      { $group: { _id: '$branchId', slugs: { $addToSet: '$slug' } } },
+    ]);
+    return new Map(rows.map(({ _id, slugs }) => [_id.toString(), slugs]));
+  }
+
   /** The lowest and highest price of one item, or null when nobody lists it. */
   async range(slug: string): Promise<PriceRange | null> {
     const rows = await this.fresh([slug]);

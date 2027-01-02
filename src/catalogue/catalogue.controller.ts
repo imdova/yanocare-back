@@ -6,6 +6,7 @@ import { catalogueKinds } from './catalogue-item.schema.js';
 import {
   CatalogueService,
   type CatalogueItemResponse,
+  type ListedItem,
 } from './catalogue.service.js';
 
 const listQuerySchema = z.object({ kind: z.enum(catalogueKinds) });
@@ -30,7 +31,7 @@ export class CatalogueController {
   list(
     @Query({ schema: listQuerySchema })
     { kind }: z.infer<typeof listQuerySchema>,
-  ): Promise<CatalogueItemResponse[]> {
+  ): Promise<ListedItem[]> {
     return this.catalogue.list(kind);
   }
 

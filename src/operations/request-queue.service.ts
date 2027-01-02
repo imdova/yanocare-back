@@ -25,6 +25,8 @@ import {
   type OffersResponse,
 } from '../offers/offers.response.js';
 import { OffersService } from '../offers/offers.service.js';
+import { toBranchResponse } from '../providers/branch.response.js';
+import { ProvidersService } from '../providers/providers.service.js';
 import {
   TeamRulesService,
   type Deadline,
@@ -89,6 +91,8 @@ export interface RequestFileResponse extends QueueRow {
   createdAt: string;
   /** `id` opens the patient's file, which asks for a reason. */
   patient: { id: string; name: string; mobile: string };
+  /** The place the patient started from, if it is still there. */
+  wantedPlace: { provider: LocalizedText; branch: LocalizedText } | null;
   preferredDate: string | null;
   homeCollection: boolean;
   homeAddress: string | null;
@@ -118,6 +122,7 @@ export class RequestQueueService {
     private readonly audit: AuditService,
     private readonly team: RequestTeamService,
     private readonly rules: TeamRulesService,
+    private readonly providers: ProvidersService,
   ) {}
 
   /** Open work shows the closest deadline first. Finished work shows the newest. */
@@ -194,6 +199,7 @@ export class RequestQueueService {
       ...toRow(request, { areas, team, me, patientDecides, deadline }),
       createdAt: request.createdAt.toISOString(),
       patient: { id: request.userId.toString(), name, mobile },
+      wantedPlace: await this.placeOf(request.wantedBranchId),
       preferredDate: request.preferredDate ?? null,
       homeCollection: request.homeCollection,
       homeAddress,
@@ -214,6 +220,16 @@ export class RequestQueueService {
       ),
       ...(await this.history(request, attachments)),
     };
+  }
+
+  private async placeOf(
+    branchId?: Types.ObjectId,
+  ): Promise<RequestFileResponse['wantedPlace']> {
+    if (!branchId) return null;
+    const [place] = await this.providers.listBranches({ _id: branchId });
+    if (!place) return null;
+    const { provider, branch } = toBranchResponse(place);
+    return { provider, branch };
   }
 
   private async history(

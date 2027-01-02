@@ -27,6 +27,24 @@ describe('pickOffers', () => {
       'cheap+soon',
     ]);
   });
+  it('puts the place the patient asked for first, and keeps to three', () => {
+    const wanted = place('wanted', 250, 25, 6);
+    const all = [soon, cheap, near, wanted];
+    expect(ids(pickOffers([all], 'wanted'))).toEqual([
+      'wanted',
+      'near',
+      'cheap',
+    ]);
+    expect(ids(pickOffers([all], 'cheap'))).toEqual(['cheap', 'near', 'soon']);
+    expect(ids(pickOffers([[near], [soon, wanted]], 'wanted'))).toEqual([
+      'near+wanted',
+      'near+soon',
+    ]);
+    expect(ids(pickOffers([[near, cheap]], 'closed'))).toEqual([
+      'near',
+      'cheap',
+    ]);
+  });
   it('offers nothing when one kind has no place', () => {
     expect(pickOffers([[near], []])).toEqual([]);
     expect(pickOffers([])).toEqual([]);

@@ -11,16 +11,26 @@ import {
   toBranchResponse,
   type BranchResponse,
 } from '../providers/branch.response.js';
+import { PricesService } from '../prices/prices.service.js';
+import type { OpeningHours } from '../providers/branch.schema.js';
 import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 
 /** What a visitor may see. The phone number comes with a confirmed booking. */
 export interface PlaceResponse extends Pick<
   BranchResponse,
-  'id' | 'type' | 'provider' | 'branch' | 'address'
+  'id' | 'providerId' | 'type' | 'provider' | 'branch' | 'address'
 > {
   area: Pick<AreaResponse, 'slug' | 'name'>;
   location: { latitude: number; longitude: number };
+  hours: Pick<OpeningHours, 'opensAt' | 'closesAt' | 'closedDays'> | null;
+  /** Whole piastres. Null when the lab does not visit homes. */
+  homeCollectionFee: number | null;
+  /**
+   * What it does, without the prices: other places read this too. A patient
+   * gets the price with an offer.
+   */
+  items: string[];
   /** From completed visits only. Empty until there are enough of them. */
   rating: PlaceRating | null;
 }
@@ -32,6 +42,7 @@ export class PlacesController {
     private readonly providers: ProvidersService,
     private readonly areas: AreasService,
     private readonly bookings: BookingsRepository,
+    private readonly prices: PricesService,
   ) {}
 
   @Get()
@@ -51,26 +62,38 @@ export class PlacesController {
   }
 
   private async find(id?: string): Promise<PlaceResponse[]> {
-    const [found, areas, ratings] = await Promise.all([
+    const [found, areas, ratings, items] = await Promise.all([
       this.providers.listBranches({ verified: true, ...(id && { _id: id }) }),
       this.areas.activeById(),
       this.bookings.ratings(),
+      this.prices.itemsByPlace(),
     ]);
     return found.flatMap((item) => {
       const area = areas.get(item.branch.areaId.toString());
       // Clinics and pharmacies have their own pages.
       if (!area || !itemKindOf[item.provider.type]) return [];
-      const { id, type, provider, branch, address } = toBranchResponse(item);
-      const { latitude, longitude } = item.branch;
+      const { id, providerId, type, provider, branch, address } =
+        toBranchResponse(item);
+      const { latitude, longitude, hours, homeCollectionFee } = item.branch;
       return [
         {
           id,
+          providerId,
           type,
           provider,
           branch,
           address,
           area: { slug: area.slug, name: { ar: area.nameAr, en: area.nameEn } },
           location: { latitude, longitude },
+          hours: hours
+            ? {
+                opensAt: hours.opensAt,
+                closesAt: hours.closesAt,
+                closedDays: hours.closedDays,
+              }
+            : null,
+          homeCollectionFee: homeCollectionFee ?? null,
+          items: items.get(id) ?? [],
           rating: ratings.get(id) ?? null,
         },
       ];

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 import { AreasService } from '../areas/areas.service.js';
 import { CareServicesService } from '../care-services/care-services.service.js';
 import type { CatalogueKind } from '../catalogue/catalogue-item.schema.js';
@@ -77,6 +77,9 @@ export class LabScanRequestsService {
         request: {
           submissionId: input.submissionId,
           areaId: area._id,
+          wantedBranchId: input.place
+            ? new Types.ObjectId(input.place)
+            : undefined,
           preferredDate: input.preferredDate,
           homeCollection: input.homeCollection,
           homeAddress: input.homeCollection ? input.homeAddress : undefined,
