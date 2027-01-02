@@ -7,6 +7,7 @@ import { Booking } from '../bookings/booking.schema.js';
 import { Doctor } from '../doctors/doctor.schema.js';
 import { DoctorQuestion } from '../doctor-questions/doctor-question.schema.js';
 import { Enquiry } from '../enquiries/enquiry.schema.js';
+import { waitsForCall } from '../enquiries/enquiry-turns.js';
 import { Dispute } from '../finance/dispute.schema.js';
 import { LabScanRequest } from '../lab-scan-requests/lab-scan-request.schema.js';
 import { MedicineOrder } from '../medicine-orders/medicine-order.schema.js';
@@ -106,7 +107,7 @@ export class StaffTasksService {
         answerId: null,
         closedAt: null,
       }),
-      this.task('enquiries', Enquiry, { answeredAt: null }),
+      this.task('enquiries', Enquiry, waitsForCall(cairoDate(new Date()))),
       this.task('interests', ServiceInterest, withStatus('new')),
       // The place has to answer these, and the team calls when it does not.
       this.task('visits', Booking, placeTurn, 'askedAt'),
