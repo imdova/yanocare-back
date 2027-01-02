@@ -90,9 +90,7 @@ describe('Who follows a request (e2e)', () => {
       .expect(204);
     const admin = await clinic.addStaff('admin');
     await clinic
-      .call(admin.cookie, 'post', '/admin/staff/remove', {
-        email: leaver.email,
-      })
+      .call(admin.cookie, 'post', `/admin/team/${leaver.id}/close`)
       .expect(204);
     expect((await file(reference)).owner).toBeNull();
     await clinic

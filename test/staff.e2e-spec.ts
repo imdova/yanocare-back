@@ -183,10 +183,17 @@ describe('Operations, places and administration (e2e)', () => {
   });
 
   describe('work accounts', () => {
-    const add = (email: string, changes: object = {}) =>
-      clinic.call(admin, 'put', '/admin/staff', {
+    const add = (email: string) =>
+      clinic.call(admin, 'post', '/admin/team', {
+        name: 'زميل تجريبي',
         email,
         role: 'operations',
+      });
+    const addAtPlace = (email: string, changes: object) =>
+      clinic.call(admin, 'put', '/admin/staff', {
+        email,
+        role: 'provider',
+        branchIds: [clinic.lab],
         ...changes,
       });
     const tokenOf = ({ link }: { link: string }) => link.split('#')[1];
@@ -227,10 +234,9 @@ describe('Operations, places and administration (e2e)', () => {
     it('confirms the mobile of a place with a code, once', async () => {
       const email = 'lab@example.com';
       const mobile = clinic.patients.newMobile();
-      const place = { role: 'provider', branchIds: [clinic.lab] };
-      await add(email, place).expect(400);
-      await add(email, { mobile }).expect(400);
-      const first = await add(email, { ...place, mobile }).expect(200);
+      await addAtPlace(email, {}).expect(400);
+      await addAtPlace(email, { mobile, branchIds: [] }).expect(400);
+      const first = await addAtPlace(email, { mobile }).expect(200);
       const token = tokenOf(first.body);
       await clinic.acceptInvite(token).expect(400);
 
@@ -288,15 +294,13 @@ describe('Operations, places and administration (e2e)', () => {
     it('signs out everywhere on a new link or when removed', async () => {
       const person = await clinic.addStaff('operations');
       const { body } = await clinic
-        .call(admin, 'post', '/admin/staff/reset-password', {
-          email: person.email,
-        })
+        .call(admin, 'post', `/admin/team/${person.id}/link`)
         .expect(200);
       await queue(person.cookie).expect(401);
       await clinic.workSignIn(person.email).expect(400);
       const { headers } = await clinic.acceptInvite(tokenOf(body)).expect(204);
       await clinic
-        .call(admin, 'post', '/admin/staff/remove', { email: person.email })
+        .call(admin, 'post', `/admin/team/${person.id}/close`)
         .expect(204);
       await queue(headers['set-cookie'][0]).expect(401);
       await clinic.workSignIn(person.email).expect(400);
@@ -312,9 +316,7 @@ describe('Operations, places and administration (e2e)', () => {
 
       it('emails the link and opens the right screen', async () => {
         const email = 'mail@example.com';
-        const { body } = await add(email, {
-          role: 'provider',
-          branchIds: [clinic.lab],
+        const { body } = await addAtPlace(email, {
           mobile: clinic.patients.newMobile(),
         }).expect(200);
         expect(body.emailed).toBe(true);
@@ -425,18 +427,5 @@ describe('Operations, places and administration (e2e)', () => {
       const user = await test.model(User).findOne({ mobile });
       expect(user?.roles).toEqual(['patient']);
     });
-  });
-
-  it('stops an administrator from removing their own access', async () => {
-    const own = await clinic.addStaff('admin');
-    const { body } = await clinic
-      .call(own.cookie, 'put', '/admin/staff', {
-        email: own.email,
-        role: 'finance',
-      })
-      .expect(409);
-    expect(body.error.code).toBe('own_access');
-    const user = await test.model(User).findOne({ email: own.email });
-    expect(user?.roles).toEqual(['admin']);
   });
 });

@@ -9,19 +9,14 @@ import { SignInCodeService } from './sign-in-code.service.js';
 import { StaffDevicesService } from './staff-devices.service.js';
 import { StaffMailer } from './staff-mailer.service.js';
 import type { WorkSession } from './staff-sign-in.service.js';
-import { User, type UserDocument, type UserRole } from './user.schema.js';
+import { isTeamRole, type StaffRole } from './staff-roles.js';
+import { User, type UserDocument } from './user.schema.js';
 
 const hour = 60 * 60 * 1000;
 const inviteLifetime = 7 * 24 * hour;
 const forgottenLifetime = hour;
 /** One email per account in this time, however often someone asks. */
 const forgottenEvery = 5 * 60 * 1000;
-
-export type StaffRole = Exclude<UserRole, 'patient'>;
-
-/** Roles of people at a lab, scan centre, clinic or pharmacy. */
-export const isPlaceRole = (role: StaffRole) =>
-  role === 'provider' || role === 'place_manager';
 
 export interface StaffDetails {
   email: string;
@@ -44,13 +39,20 @@ export class StaffAccountsService {
     private readonly mailer: StaffMailer,
   ) {}
 
-  list(): Promise<UserDocument[]> {
+  /** People at a lab, scan centre, clinic or pharmacy. */
+  listAtPlaces(): Promise<UserDocument[]> {
     return this.users
-      .find({ email: { $exists: true }, active: true })
+      .find({ email: { $exists: true }, active: true, roles: 'provider' })
       .select('+passwordHash')
       .sort({ createdAt: -1 })
       .limit(200)
       .exec();
+  }
+
+  /** Our own team, closed accounts too, never moves to a place. */
+  async refuseTeam(email: string): Promise<void> {
+    const user = await this.users.findOne({ email });
+    if (user?.roles.some(isTeamRole)) throw new ApiException('email_taken');
   }
 
   /** Adds someone or changes their role. Returns the secret for their link. */

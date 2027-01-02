@@ -30,14 +30,19 @@ export class SessionsService {
 
   async start(user: UserDocument): Promise<NewSession> {
     const token = newToken();
-    const lifetime = user.roles.includes('patient')
-      ? patientLifetime
-      : staffLifetime;
+    const isPatient = user.roles.includes('patient');
+    const lifetime = isPatient ? patientLifetime : staffLifetime;
     await this.sessions.create({
       tokenHash: hashToken(token),
       userId: user._id,
       expiresAt: new Date(Date.now() + lifetime),
     });
+    if (!isPatient) {
+      await this.users.updateOne(
+        { _id: user._id },
+        { lastSignInAt: new Date() },
+      );
+    }
     return { token, lifetime };
   }
 

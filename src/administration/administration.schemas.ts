@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { personNameSchema } from '../auth/auth.schemas.js';
-import { userRoles } from '../auth/user.schema.js';
-import { isPlaceRole, type StaffRole } from '../auth/staff-accounts.service.js';
+import { placeRoles } from '../auth/staff-roles.js';
 import { emailSchema } from '../shared/email.schema.js';
 import { mobileSchema } from '../shared/mobile.schema.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
@@ -9,23 +8,13 @@ import { objectIdSchema } from '../shared/object-id.schema.js';
 export const staffEmailSchema = z.strictObject({ email: emailSchema });
 export type StaffEmail = z.infer<typeof staffEmailSchema>;
 
-const staffRoles = userRoles.filter(
-  (role): role is StaffRole => role !== 'patient',
-);
-
-export const setStaffSchema = z
-  .strictObject({
-    email: emailSchema,
-    role: z.enum(staffRoles),
-    name: personNameSchema.optional(),
-    /** For people at a place. They confirm it with a code. */
-    mobile: mobileSchema.optional(),
-    branchIds: z.array(objectIdSchema).max(20).default([]),
-  })
-  .refine(({ role, branchIds }) => isPlaceRole(role) === branchIds.length > 0, {
-    path: ['branchIds'],
-  })
-  .refine(({ role, mobile }) => isPlaceRole(role) === Boolean(mobile), {
-    path: ['mobile'],
-  });
+/** People at a place. Our own team has `/admin/team`. */
+export const setStaffSchema = z.strictObject({
+  email: emailSchema,
+  role: z.enum(placeRoles),
+  name: personNameSchema.optional(),
+  /** They confirm it with a code. */
+  mobile: mobileSchema,
+  branchIds: z.array(objectIdSchema).min(1).max(20),
+});
 export type SetStaff = z.infer<typeof setStaffSchema>;

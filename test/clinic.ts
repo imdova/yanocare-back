@@ -1,10 +1,8 @@
 import { Types } from 'mongoose';
 import { Area } from '../src/areas/area.schema.js';
-import {
-  StaffAccountsService,
-  type StaffRole,
-  isPlaceRole,
-} from '../src/auth/staff-accounts.service.js';
+import { StaffAccountsService } from '../src/auth/staff-accounts.service.js';
+import { isPlaceRole, type StaffRole } from '../src/auth/staff-roles.js';
+import { User } from '../src/auth/user.schema.js';
 import { Branch } from '../src/providers/branch.schema.js';
 import {
   Provider,
@@ -68,7 +66,13 @@ export class Clinic {
     const { headers } = await this.acceptInvite(token, {
       code: isPlace ? this.test.sms.codeFor(mobile) : undefined,
     }).expect(204);
-    return { email, mobile, cookie: headers['set-cookie'][0] };
+    const { _id } = await this.test.model(User).findOne({ email }).orFail();
+    return {
+      id: _id.toString(),
+      email,
+      mobile,
+      cookie: headers['set-cookie'][0],
+    };
   }
 
   sendInviteCode = (token: string) =>

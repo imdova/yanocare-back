@@ -16,7 +16,10 @@ import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { StaffAccountsService } from '../auth/staff-accounts.service.js';
-import { StaffMailer } from '../auth/staff-mailer.service.js';
+import {
+  StaffMailer,
+  type InviteLinkResponse,
+} from '../auth/staff-mailer.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import {
   toBranchResponse,
@@ -42,13 +45,7 @@ export interface StaffResponse {
   branchIds: string[];
 }
 
-export interface InviteLinkResponse {
-  /** Private, and given once. For sending by hand when the email fails. */
-  link: string;
-  emailed: boolean;
-}
-
-/** Labs, scan centres, and who may work on the platform. */
+/** Labs, scan centres, clinics and pharmacies, and who works there. */
 @Controller('admin')
 @UseGuards(SessionGuard, RolesGuard)
 @Roles('admin')
@@ -67,7 +64,7 @@ export class AdministrationController {
 
   @Get('staff')
   async staff(): Promise<StaffResponse[]> {
-    return (await this.accounts.list()).map((user) => ({
+    return (await this.accounts.listAtPlaces()).map((user) => ({
       email: user.email!,
       name: user.name ?? null,
       role: user.roles[0],
@@ -79,12 +76,12 @@ export class AdministrationController {
   }
 
   @Put('staff')
-  @ApiOperation({ summary: 'Add a work account or change its role' })
+  @ApiOperation({ summary: 'Add someone at a place, or change their role' })
   async setStaff(
     @CurrentUser() admin: UserDocument,
     @Body({ schema: setStaffSchema }) { branchIds, ...details }: SetStaff,
   ): Promise<InviteLinkResponse> {
-    this.refuseOwn(admin, details.email);
+    await this.accounts.refuseTeam(details.email);
     const branches = await this.providers.listBranches({
       _id: { $in: branchIds },
     });
@@ -98,13 +95,11 @@ export class AdministrationController {
     }
     const token = await this.accounts.save({
       ...details,
-      workScreen: branches[0]
-        ? screenOf(branches[0].provider.type, details.role)
-        : '/staff',
+      workScreen: screenOf(branches[0].provider.type, details.role),
       branchIds: branchIds.map((id) => new Types.ObjectId(id)),
     });
     await this.audit.record(admin._id, 'staff_changed', details.email);
-    return this.deliver(details.email, token);
+    return this.mailer.deliver(details.email, token);
   }
 
   @Post('staff/remove')
@@ -114,7 +109,7 @@ export class AdministrationController {
     @CurrentUser() admin: UserDocument,
     @Body({ schema: staffEmailSchema }) { email }: StaffEmail,
   ): Promise<void> {
-    this.refuseOwn(admin, email);
+    await this.accounts.refuseTeam(email);
     await this.accounts.remove(email);
     await this.audit.record(admin._id, 'staff_changed', email);
   }
@@ -126,25 +121,9 @@ export class AdministrationController {
     @CurrentUser() admin: UserDocument,
     @Body({ schema: staffEmailSchema }) { email }: StaffEmail,
   ): Promise<InviteLinkResponse> {
-    this.refuseOwn(admin, email);
+    await this.accounts.refuseTeam(email);
     const token = await this.accounts.invite(email);
     await this.audit.record(admin._id, 'password_reset', email);
-    return this.deliver(email, token, 'reset');
-  }
-
-  private async deliver(
-    email: string,
-    token: string,
-    kind: 'new' | 'reset' = 'new',
-  ): Promise<InviteLinkResponse> {
-    return {
-      link: this.mailer.linkOf(token),
-      emailed: await this.mailer.sendLink(email, token, kind),
-    };
-  }
-
-  /** Nobody can lock themselves, and so everybody, out. */
-  private refuseOwn(admin: UserDocument, email: string): void {
-    if (email === admin.email) throw new ApiException('own_access');
+    return this.mailer.deliver(email, token, 'reset');
   }
 }

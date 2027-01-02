@@ -16,6 +16,7 @@ import { StaffAuthController } from './staff-auth.controller.js';
 import { StaffDevicesService } from './staff-devices.service.js';
 import { StaffMailer } from './staff-mailer.service.js';
 import { StaffSignInService } from './staff-sign-in.service.js';
+import { TeamAccountsService } from './team-accounts.service.js';
 import { User, UserSchema } from './user.schema.js';
 import { UsersService } from './users.service.js';
 
@@ -36,6 +37,7 @@ import { UsersService } from './users.service.js';
     StaffDevicesService,
     StaffMailer,
     PlacePeopleService,
+    TeamAccountsService,
     PatientGuard,
     UsersService,
     AuthService,
@@ -47,6 +49,7 @@ import { UsersService } from './users.service.js';
     StaffMailer,
     StaffAccountsService,
     PlacePeopleService,
+    TeamAccountsService,
     PatientGuard,
     UsersService,
     SessionsService,

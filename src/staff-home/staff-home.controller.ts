@@ -3,7 +3,7 @@ import { ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
-import type { StaffRole } from '../auth/staff-accounts.service.js';
+import type { StaffRole } from '../auth/staff-roles.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { StaffTasksService, type StaffTask } from './staff-tasks.service.js';
 import {

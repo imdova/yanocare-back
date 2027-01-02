@@ -81,8 +81,14 @@ export class User {
   @Prop({ type: Date })
   passwordLockedUntil?: Date;
 
+  /** Work accounts only. */
+  @Prop({ type: Date })
+  lastSignInAt?: Date;
+
   @Prop({ type: Boolean, required: true, default: true })
   active: boolean;
+
+  createdAt: Date;
 }
 
 export type UserDocument = HydratedDocument<User>;
