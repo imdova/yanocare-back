@@ -34,6 +34,7 @@ export const taskKeys = [
   'branches',
   'licences',
   'doctors',
+  'doctorLicences',
 ] as const;
 export type TaskKey = (typeof taskKeys)[number];
 
@@ -46,6 +47,10 @@ export interface StaffTask {
 
 /** Without a proposed time, which waits for the patient instead. */
 const placeTurn = { status: 'awaiting', proposedSlotAt: null } as const;
+
+const endsSoon = () => ({
+  licenceEndsOn: { $lte: addDays(cairoDate(new Date()), 30) },
+});
 
 const operations: StaffRole[] = ['operations', 'admin'];
 const finance: StaffRole[] = ['finance', 'admin'];
@@ -64,14 +69,10 @@ export class StaffTasksService {
       ...(role === 'admin'
         ? [
             this.task('branches', Branch, { verified: false, closedAt: null }),
-            // It is about a date ahead, so nobody has waited.
-            this.task(
-              'licences',
-              Provider,
-              { licenceEndsOn: { $lte: addDays(cairoDate(new Date()), 30) } },
-              null,
-            ),
-            this.task('doctors', Doctor, { verified: false }),
+            // These are about a date ahead, so nobody has waited.
+            this.task('licences', Provider, endsSoon(), null),
+            this.task('doctorLicences', Doctor, endsSoon(), null),
+            this.task('doctors', Doctor, { verified: false, closedAt: null }),
           ]
         : []),
     ]);

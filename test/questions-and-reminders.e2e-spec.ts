@@ -41,6 +41,7 @@ describe('Questions to a doctor, and reminders (e2e)', () => {
       about: { ar: '', en: '' },
       languages: ['ar'],
       licenceNumber: '555',
+      licenceEndsOn: '2099-01-01',
     }).expect(204);
   });
   afterAll(() => test.close());
@@ -72,9 +73,7 @@ describe('Questions to a doctor, and reminders (e2e)', () => {
         body,
       );
     expect((await reply(answer)).body.error.code).toBe('doctor_not_found');
-    await call(admin, 'put', '/admin/doctors/sara-mansour/verified', {
-      verified: true,
-    }).expect(204);
+    await clinic.openDoctor(admin, 'sara-mansour');
 
     await reply({ ...answer, isPublic: false }).expect(204);
     expect(test.sms.last.get(mobile)).toContain('/account/questions');

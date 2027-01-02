@@ -220,6 +220,13 @@ export const apiErrors = {
       en: 'The branch cannot open before the licence. Add its number, an end date that has not passed, and a photo of it.',
     },
   },
+  doctor_licence_incomplete: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الدكتور مش هيظهر قبل الترخيص. اكتب رقمه وتاريخ انتهاء لسه ما جاش، وارفع صورته.',
+      en: 'The doctor cannot be shown before the licence. Add its number, an end date that has not passed, and a photo of it.',
+    },
+  },
   branch_not_found: {
     status: HttpStatus.NOT_FOUND,
     message: {

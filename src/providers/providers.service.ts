@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, QueryFilter, Types } from 'mongoose';
 import { ApiException } from '../infrastructure/http/api-error.js';
-import { cairoDate } from '../shared/cairo-date.js';
+import { isLicenceValid } from '../shared/licence.js';
 import { Branch, type BranchDocument } from './branch.schema.js';
 import { Provider, type ProviderDocument } from './provider.schema.js';
 
@@ -108,14 +108,16 @@ export class ProvidersService {
   }
 }
 
-/** The number, a photo of it, and a date that has not passed. */
 export function hasValidLicence(
   { licenceNumber, licenceEndsOn, papers }: Provider,
-  today = cairoDate(new Date()),
+  today?: string,
 ): boolean {
-  return (
-    Boolean(licenceNumber) &&
-    (licenceEndsOn ?? '') >= today &&
-    papers.some(({ kind }) => kind === 'licence')
+  return isLicenceValid(
+    {
+      number: licenceNumber,
+      endsOn: licenceEndsOn,
+      hasPaper: papers.some(({ kind }) => kind === 'licence'),
+    },
+    today,
   );
 }

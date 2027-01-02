@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AreasModule } from '../areas/areas.module.js';
+import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CareServicesModule } from '../care-services/care-services.module.js';
 import { DoctorsModule } from '../doctors/doctors.module.js';
@@ -20,6 +21,7 @@ import { DoctorsController } from './doctors.controller.js';
 @Module({
   imports: [
     AreasModule,
+    AuditModule,
     AuthModule,
     CareServicesModule,
     DoctorsModule,

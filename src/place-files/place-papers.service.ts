@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { readFileName } from '../infrastructure/files/file-name.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { PrivateUploads } from '../lab-scan-requests/private-uploads.js';
 import type { PaperKind } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
-
-const maxName = 120;
 
 /** Licences, tax cards and contracts. They are encrypted like prescriptions. */
 @Injectable()
@@ -29,7 +28,7 @@ export class PlacePapersService {
           {
             ...stored,
             kind,
-            name: readName(file.originalname),
+            name: readFileName(file.originalname),
             addedAt: new Date(),
           },
         ],
@@ -48,10 +47,4 @@ export class PlacePapersService {
     if (!paper) throw new ApiException('not_found');
     return { content: await this.uploads.read(paper), type: paper.type };
   }
-}
-
-/** Browsers send the name as UTF-8, and the form parser reads it as Latin-1. */
-function readName(original: string): string {
-  const name = Buffer.from(original, 'latin1').toString('utf8').trim();
-  return name.slice(-maxName) || 'file';
 }

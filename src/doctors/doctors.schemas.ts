@@ -16,6 +16,8 @@ export const saveDoctorSchema = z.strictObject({
   about: z.strictObject({ ar: about, en: about }),
   languages: z.array(z.enum(['ar', 'en', 'fr', 'de', 'it'])).min(1),
   licenceNumber: z.string().trim().min(2).max(60),
+  /** Left out, it stays as it is. */
+  licenceEndsOn: z.iso.date().optional(),
 });
 export type SaveDoctor = z.infer<typeof saveDoctorSchema>;
 

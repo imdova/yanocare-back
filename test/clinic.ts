@@ -91,6 +91,19 @@ export class Clinic {
       .set('Cookie', changes.device ?? '')
       .send({ email, password, code: changes.code });
 
+  /** Uploads a licence, and shows the doctor to patients. */
+  async openDoctor(admin: string, slug: string) {
+    await this.test
+      .http()
+      .post(`/api/v1/admin/doctor-files/${slug}/licence`)
+      .set('Cookie', admin)
+      .attach('file', Buffer.from('%PDF-1.7 a licence'), 'licence.pdf')
+      .expect(204);
+    await this.call(admin, 'put', `/admin/doctors/${slug}/verified`, {
+      verified: true,
+    }).expect(204);
+  }
+
   async addBranch(type: ProviderType, verified = true) {
     const area = await this.test
       .model(Area)

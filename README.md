@@ -79,6 +79,7 @@ npm run admin:add -- name@example.com
 | `/finance/...`                                                              | Commission rates, monthly statements and disputes                                             |
 | `GET /reports?days=`                                                        | Coverage, speed, completion and price accuracy by area                                        |
 | `/admin/service-states`, `/admin/areas`, `/admin/catalogue`, `/admin/audit` | What is open, the tests and scans, and who changed what                                       |
+| `/admin/doctor-files/...`                                                   | The file of each doctor: what is missing, the licence, clinics and last changes               |
 | `/admin/places/...`                                                         | The file of each place: licence, tax, contact, contract, branches and papers                  |
 | `/admin/...`                                                                | Labs, scan centres, licence checks and staff access                                           |
 

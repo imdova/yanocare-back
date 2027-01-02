@@ -7,6 +7,7 @@ import {
   ProvidersService,
   type BranchOfProvider,
 } from '../providers/providers.service.js';
+import { isLicenceValid } from '../shared/licence.js';
 import { Doctor, type DoctorDocument } from './doctor.schema.js';
 import type { SaveDoctor, SaveSchedule } from './doctors.schemas.js';
 import { Practice, type PracticeDocument } from './practice.schema.js';
@@ -66,14 +67,27 @@ export class DoctorsService {
       await this.doctors.create({ slug, ...values, verified: false });
       return;
     }
-    if (known.licenceNumber !== input.licenceNumber) known.verified = false;
+    if (known.licenceNumber !== input.licenceNumber) {
+      known.set({ verified: false, closedAt: undefined });
+    }
     known.set(values);
     await known.save();
   }
 
-  async setVerified(slug: string, verified: boolean): Promise<void> {
-    const doctor = await this.doctors.findOneAndUpdate({ slug }, { verified });
+  async requireDoctor(slug: string): Promise<DoctorDocument> {
+    const doctor = await this.doctors.findOne({ slug });
     if (!doctor) throw new ApiException('doctor_not_found');
+    return doctor;
+  }
+
+  /** The licence is checked by a person. This only refuses what is missing. */
+  async setVerified(slug: string, verified: boolean): Promise<void> {
+    const doctor = await this.requireDoctor(slug);
+    if (verified && !hasValidLicence(doctor)) {
+      throw new ApiException('doctor_licence_incomplete');
+    }
+    doctor.set({ verified, closedAt: verified ? undefined : new Date() });
+    await doctor.save();
   }
 
   /** Puts a doctor at a clinic, or changes the schedule there. */
@@ -82,17 +96,34 @@ export class DoctorsService {
     branchId: string,
     schedule: SaveSchedule,
   ): Promise<void> {
-    const doctor = await this.doctors.findOne({ slug });
-    if (!doctor) throw new ApiException('doctor_not_found');
+    const doctor = await this.requireDoctor(slug);
     const [place] = await this.providers.listBranches({ _id: branchId });
     if (place?.provider.type !== 'clinic') {
       throw new ApiException('branch_not_found');
     }
     await this.practices.updateOne(
       { doctorId: doctor._id, branchId: place.branch._id },
-      { ...(await this.toValues(schedule)), active: true },
+      {
+        $set: await this.toValues(schedule),
+        // A new schedule does not bring back a doctor who stopped there.
+        $setOnInsert: { active: true },
+      },
       { upsert: true, runValidators: true },
     );
+  }
+
+  /** Booked visits stay as they are, and nobody books new ones. */
+  async setActive(
+    slug: string,
+    branchId: string,
+    active: boolean,
+  ): Promise<void> {
+    const { _id: doctorId } = await this.requireDoctor(slug);
+    const { matchedCount } = await this.practices.updateOne(
+      { doctorId, branchId: new Types.ObjectId(branchId) },
+      { active },
+    );
+    if (matchedCount === 0) throw new ApiException('branch_not_found');
   }
 
   async saveSchedule(
@@ -133,3 +164,16 @@ export class DoctorsService {
     });
   }
 }
+
+export const hasValidLicence = (
+  { licenceNumber, licenceEndsOn, licencePaper }: Doctor,
+  today?: string,
+): boolean =>
+  isLicenceValid(
+    {
+      number: licenceNumber,
+      endsOn: licenceEndsOn,
+      hasPaper: Boolean(licencePaper),
+    },
+    today,
+  );

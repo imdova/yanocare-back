@@ -34,6 +34,7 @@ describe('Doctors and appointments (e2e)', () => {
     about: { ar: '', en: '' },
     languages: ['ar'],
     licenceNumber: '555',
+    licenceEndsOn: '2099-01-01',
   };
 
   const call = (...args: Parameters<Clinic['call']>) => clinic.call(...args);
@@ -99,9 +100,7 @@ describe('Doctors and appointments (e2e)', () => {
 
   it('shows a doctor only after the licence is checked', async () => {
     expect(await search()).toHaveLength(0);
-    await call(admin, 'put', '/admin/doctors/sara-mansour/verified', {
-      verified: true,
-    }).expect(204);
+    await clinic.openDoctor(admin, 'sara-mansour');
     const [found] = await search();
     expect(found).toMatchObject({
       fee: 35_000,
