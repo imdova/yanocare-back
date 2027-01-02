@@ -51,11 +51,12 @@ export class AccountService {
 
   /** Everything we hold, in a file a person or a program can read. */
   async export(user: UserDocument): Promise<object> {
-    const [people, requests, bookings, consents] = await Promise.all([
+    const [people, requests, bookings, consents, messages] = await Promise.all([
       this.people(user),
       this.records.allRequests(user._id),
       this.bookingRecords.listForUser(user._id),
       this.records.allConsents(user._id),
+      user.mobile ? this.enquiries.export(user.mobile) : [],
     ]);
     const references = new Map(
       requests.map((request) => [request._id.toString(), request.reference]),
@@ -64,6 +65,7 @@ export class AccountService {
       ...(await this.personalData.export(user._id)),
       mobile: user.mobile,
       people,
+      messages,
       requests: requests.map((request) => ({
         ...toLabScanRequestResponse(request),
         homeAddress: request.homeAddress ?? null,

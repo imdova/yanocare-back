@@ -1,4 +1,5 @@
 import { Enquiry } from '../src/enquiries/enquiry.schema.js';
+import { addDays, cairoDate } from '../src/shared/cairo-date.js';
 import { Clinic } from './clinic.js';
 import { startTestApp, type TestApp } from './test-app.js';
 
@@ -14,6 +15,12 @@ describe('Public pages (e2e)', () => {
     placeType: 'lab',
     area: 'maadi',
   };
+  const listed = async (turn: string) =>
+    (
+      await clinic
+        .call(clinic.staff, 'get', `/ops/enquiries?turn=${turn}`)
+        .expect(200)
+    ).body.messages;
   const send = (body: object) =>
     test.http().post('/api/v1/enquiries').send(body);
 
@@ -52,21 +59,60 @@ describe('Public pages (e2e)', () => {
       204,
     );
     await send(partner).expect(204);
-    const list = (name: string) =>
-      clinic
-        .call(clinic.staff, 'get', `/ops/enquiries?list=${name}`)
-        .expect(200);
-    const open = (await list('open')).body;
-    expect(open).toHaveLength(2);
-    expect(open[1]).toMatchObject({
+    expect(await listed('contact')).toHaveLength(1);
+    const [place] = await listed('partner');
+    expect(place).toMatchObject({
       mobile: '+201098765432',
       place: { name: 'معمل تجريبي', type: 'lab' },
+      patientId: null,
     });
-    const answer = `/ops/enquiries/${open[0].id}/answered`;
-    await clinic.call(clinic.staff, 'post', answer).expect(204);
-    await clinic.call(clinic.staff, 'post', answer).expect(204);
-    expect((await list('open')).body).toHaveLength(1);
-    expect((await list('answered')).body).toHaveLength(1);
+  });
+
+  it('follows a message from one call to the next', async () => {
+    await send({ kind: 'contact', ...person, message: 'عندي شكوى' });
+    await send({ kind: 'contact', ...person, message: 'رسالة تانية' });
+    const [, { id }] = await listed('contact');
+    const path = `/ops/enquiries/${id}`;
+    const call = (body: object) =>
+      clinic.call(clinic.staff, 'post', `${path}/calls`, body);
+    await clinic
+      .call(clinic.staff, 'put', `${path}/topic`, { topic: 'complaint' })
+      .expect(204);
+    expect((await listed('contact'))[0].id).toBe(id);
+
+    const tomorrow = addDays(cairoDate(new Date()), 1);
+    await call({ result: 'no_answer' }).expect(400);
+    await call({ result: 'no_answer', callOn: '2026-01-01' }).expect(400);
+    await call({ result: 'joining' }).expect(400);
+    await call({ result: 'no_answer', callOn: tomorrow }).expect(204);
+    expect(await listed('contact')).toHaveLength(1);
+    expect(await listed('later')).toMatchObject([
+      { id, callOn: tomorrow, isDue: false },
+    ]);
+
+    // The day comes, and it is back in its own list.
+    const today = cairoDate(new Date());
+    await test.model(Enquiry).updateOne({ _id: id }, { callOn: today });
+    expect((await listed('contact'))[0]).toMatchObject({ id, isDue: true });
+
+    await call({ result: 'solved', note: 'اتحلت بالتليفون' }).expect(204);
+    await call({ result: 'solved' }).expect(409);
+    const [done] = await listed('done');
+    expect(done.steps).toMatchObject([
+      { result: 'no_answer', callOn: tomorrow, by: 'team' },
+      { result: 'solved', note: 'اتحلت بالتليفون' },
+    ]);
+    await clinic.call(clinic.staff, 'post', `${path}/reopen`).expect(204);
+    await clinic.call(clinic.staff, 'post', `${path}/reopen`).expect(409);
+    expect(await listed('contact')).toHaveLength(2);
+  });
+
+  it('leads from a message to the file of a patient we know', async () => {
+    const mobile = clinic.patients.newMobile();
+    await clinic.patients.signIn(mobile);
+    await send({ kind: 'contact', ...person, mobile, message: 'سؤال عن طلبي' });
+    const [{ patientId }] = await listed('contact');
+    expect(patientId).toMatch(/^[a-f\d]{24}$/);
   });
 
   it('names the fields that need correcting', async () => {

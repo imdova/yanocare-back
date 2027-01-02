@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -18,11 +19,16 @@ import type { UserDocument } from '../auth/user.schema.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
   createEnquirySchema,
-  enquiryListSchema,
+  enquiryTurnSchema,
+  recordCallSchema,
+  setTopicSchema,
   type CreateEnquiry,
-  type EnquiryList,
+  type EnquiryTurn,
+  type RecordCall,
+  type SetTopic,
 } from './enquiries.schemas.js';
-import { EnquiriesService, type EnquiryResponse } from './enquiries.service.js';
+import { EnquiriesService } from './enquiries.service.js';
+import { EnquiryDeskService } from './enquiry-desk.service.js';
 
 @Controller('enquiries')
 export class EnquiriesController {
@@ -39,27 +45,50 @@ export class EnquiriesController {
   }
 }
 
+const Id = () => Param('id', { schema: objectIdSchema });
+
 @Controller('ops/enquiries')
 @UseGuards(SessionGuard, RolesGuard)
 @Roles('operations', 'admin')
 export class StaffEnquiriesController {
-  constructor(private readonly enquiries: EnquiriesService) {}
+  constructor(private readonly desk: EnquiryDeskService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Messages waiting for an answer, or answered' })
+  @ApiOperation({ summary: 'Messages by what happens next' })
   list(
-    @Query('list', { schema: enquiryListSchema }) list: EnquiryList,
-  ): Promise<EnquiryResponse[]> {
-    return this.enquiries.list(list);
+    @Query('turn', { schema: enquiryTurnSchema }) turn: EnquiryTurn,
+  ): ReturnType<EnquiryDeskService['list']> {
+    return this.desk.list(turn);
   }
 
-  @Post(':id/answered')
+  @Put(':id/topic')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Someone called this person back' })
-  answered(
-    @CurrentUser() user: UserDocument,
-    @Param('id', { schema: objectIdSchema }) id: string,
+  @ApiOperation({ summary: 'What the message is about' })
+  setTopic(
+    @Id() id: string,
+    @Body({ schema: setTopicSchema }) { topic }: SetTopic,
   ): Promise<void> {
-    return this.enquiries.markAnswered(id, user._id);
+    return this.desk.setTopic(id, topic);
+  }
+
+  @Post(':id/calls')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'What came out of a call' })
+  recordCall(
+    @CurrentUser() { _id }: UserDocument,
+    @Id() id: string,
+    @Body({ schema: recordCallSchema }) input: RecordCall,
+  ): Promise<void> {
+    return this.desk.recordCall(_id, id, input);
+  }
+
+  @Post(':id/reopen')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'It was not finished after all' })
+  reopen(
+    @CurrentUser() { _id }: UserDocument,
+    @Id() id: string,
+  ): Promise<void> {
+    return this.desk.reopen(_id, id);
   }
 }

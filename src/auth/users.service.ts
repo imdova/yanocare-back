@@ -24,6 +24,17 @@ export class UsersService {
     return new Map(users.map((u) => [u._id.toString(), u.mobile ?? '']));
   }
 
+  /** The account behind each of these numbers, when it is a patient's. */
+  async patientIdsOf(mobiles: string[]): Promise<Map<string, string>> {
+    const users = await this.users
+      .find({ mobile: { $in: mobiles }, roles: 'patient' })
+      .select('mobile')
+      .lean();
+    return new Map(
+      users.map(({ _id, mobile }) => [mobile ?? '', _id.toString()]),
+    );
+  }
+
   async emailsOf(ids: Types.ObjectId[]): Promise<Map<string, string>> {
     const users = await this.users.find({ _id: { $in: ids } });
     return new Map(users.map((u) => [u._id.toString(), u.email ?? '']));

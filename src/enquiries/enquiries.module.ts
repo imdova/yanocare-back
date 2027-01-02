@@ -7,6 +7,7 @@ import {
   StaffEnquiriesController,
 } from './enquiries.controller.js';
 import { EnquiriesService } from './enquiries.service.js';
+import { EnquiryDeskService } from './enquiry-desk.service.js';
 import { Enquiry, EnquirySchema } from './enquiry.schema.js';
 
 @Module({
@@ -16,7 +17,7 @@ import { Enquiry, EnquirySchema } from './enquiry.schema.js';
     MongooseModule.forFeature([{ name: Enquiry.name, schema: EnquirySchema }]),
   ],
   controllers: [EnquiriesController, StaffEnquiriesController],
-  providers: [EnquiriesService],
+  providers: [EnquiriesService, EnquiryDeskService],
   exports: [EnquiriesService],
 })
 export class EnquiriesModule {}
