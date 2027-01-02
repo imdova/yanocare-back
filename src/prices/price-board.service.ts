@@ -241,6 +241,12 @@ const namesOf = ({ provider, branch }: BranchOfProvider) => ({
   branch: { ar: branch.nameAr, en: branch.nameEn },
 });
 
+/** Between the two in the middle when their number is even. */
+function middleOf(sorted: number[]): number {
+  const half = (sorted.length - 1) / 2;
+  return Math.round((sorted[Math.floor(half)] + sorted[Math.ceil(half)]) / 2);
+}
+
 function toCompared(
   { slug, kind, name }: Pick<ComparedItem, 'slug' | 'kind' | 'name'>,
   offers: ItemPrice[],
@@ -256,7 +262,7 @@ function toCompared(
         ? null
         : {
             lowest: shown[0].price,
-            middle: shown[Math.floor((shown.length - 1) / 2)].price,
+            middle: middleOf(shown.map(({ price }) => price)),
             highest: shown[shown.length - 1].price,
           },
   };
