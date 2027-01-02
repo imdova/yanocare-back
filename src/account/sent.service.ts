@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Types } from 'mongoose';
+import { BookingsRepository } from '../bookings/bookings.repository.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
@@ -33,6 +34,7 @@ export class SentService {
   constructor(
     private readonly records: PatientRecords,
     private readonly bookings: BookingsService,
+    private readonly bookingRecords: BookingsRepository,
     private readonly personalData: PersonalData,
   ) {}
 
@@ -110,6 +112,7 @@ export class SentService {
         await this.bookings.cancelRequest(userId, request.reference);
       }
       await this.records.erasePrescriptions([request._id]);
+      await this.bookingRecords.eraseSafety({ requestId: request._id });
     },
   };
 }

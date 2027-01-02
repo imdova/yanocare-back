@@ -8,7 +8,7 @@ export const requestForm = (changes: object = {}) => ({
   items: [
     { slug: 'cbc' },
     { slug: 'vitamin-d' },
-    { slug: 'knee-mri', side: 'right' },
+    { slug: 'knee-mri', side: 'right', contrast: 'without' },
   ],
   area: 'maadi',
   patient: { relation: 'self', name: 'مريض تجريبي' },

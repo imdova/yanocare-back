@@ -32,6 +32,7 @@ export const auditActions = [
   'patient_file_opened',
   'campaign_changed',
   'rules_changed',
+  'safety_changed',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 
@@ -73,6 +74,7 @@ export const auditGroups = {
     'catalogue_changed',
     'campaign_changed',
     'rules_changed',
+    'safety_changed',
   ],
 } as const satisfies Record<string, AuditAction[]>;
 export type AuditGroup = keyof typeof auditGroups;

@@ -88,7 +88,7 @@ describe('Operations, places and administration (e2e)', () => {
         items: [
           { slug: 'cbc' },
           { slug: 'vitamin-d' },
-          { slug: 'knee-mri', side: 'right' },
+          { slug: 'knee-mri', side: 'right', contrast: 'without' },
         ],
       })
       .expect(204);

@@ -11,6 +11,11 @@ import {
 } from './catalogue-item.schema.js';
 import type { SaveCatalogueItem } from './catalogue.schemas.js';
 import { EmptySearch } from './empty-search.schema.js';
+import {
+  needsContrastAnswer,
+  scanGroupOf,
+  type ScanGroup,
+} from './scan-group.js';
 import { matchRank, normalizeSearchText } from './search-text.js';
 
 const maxResults = 8;
@@ -20,6 +25,10 @@ export interface CatalogueItemResponse {
   kind: CatalogueKind;
   name: LocalizedText;
   needsSide: boolean;
+  /** The prescription may ask for contrast, which changes the price. */
+  needsContrast: boolean;
+  /** The kind of machine. Null for a test. */
+  scanGroup: ScanGroup | null;
   /** The tests in a check-up package. Empty for everything else. */
   includes: string[];
   audience: PackageAudience | null;
@@ -201,6 +210,8 @@ function toResponse(item: CatalogueItemDocument): CatalogueItemResponse {
     kind: item.kind,
     name: { ar: item.nameAr, en: item.nameEn },
     needsSide: item.needsSide,
+    needsContrast: needsContrastAnswer(item),
+    scanGroup: item.kind === 'scan' ? scanGroupOf(item.nameEn) : null,
     includes: item.includes,
     audience: item.audience ?? null,
   };

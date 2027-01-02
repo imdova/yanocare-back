@@ -42,7 +42,7 @@ export class Clinic {
 
   call = (
     cookie: string,
-    method: 'get' | 'post' | 'put',
+    method: 'get' | 'post' | 'put' | 'delete',
     path: string,
     body?: object,
   ) =>

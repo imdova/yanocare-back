@@ -9,6 +9,7 @@ import { toBookingResponse } from '../bookings/booking.response.js';
 import { BookingsRepository } from '../bookings/bookings.repository.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { EnquiriesService } from '../enquiries/enquiries.service.js';
+import { toSafetyResponse } from '../safety-questions/safety.response.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { toLabScanRequestResponse } from '../lab-scan-requests/lab-scan-request.response.js';
@@ -115,6 +116,7 @@ export class AccountService {
       })),
       visits: bookings.map((booking) => ({
         ...toBookingResponse(booking),
+        safetyAnswers: toSafetyResponse(booking.safety)?.answers ?? [],
         feedback: booking.feedback ?? null,
         review: ownReview(booking.review),
       })),
@@ -144,6 +146,7 @@ export class AccountService {
       }
     }
     await this.personalData.erase(user._id);
+    await this.bookingRecords.eraseSafety({ userId: user._id });
     await this.records.eraseIdentity(user._id);
     await this.enquiries.forget(mobile);
     await this.interests.forget(mobile);

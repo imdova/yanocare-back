@@ -3,7 +3,7 @@ import { jsonForm } from '../shared/json-form.schema.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import { itemKey } from './item-key.js';
-import { bodySides } from './lab-scan-request.schema.js';
+import { bodySides, contrastChoices } from './lab-scan-request.schema.js';
 import { isBookableDate } from '../shared/cairo-date.js';
 import { clarificationAnswers } from './clarification.schema.js';
 import { patientSchema } from '../shared/patient.schema.js';
@@ -18,6 +18,7 @@ export const termsVersion = 'terms-2027-01';
 const itemSchema = z.strictObject({
   slug: slugSchema,
   side: z.enum(bodySides).optional(),
+  contrast: z.enum(contrastChoices).optional(),
 });
 
 export type ItemChoice = z.infer<typeof itemSchema>;

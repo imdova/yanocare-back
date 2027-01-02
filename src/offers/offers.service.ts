@@ -16,6 +16,8 @@ import {
 } from '../lab-scan-requests/request-workflow.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
 import { PlaceNotifier } from '../notifications/place-notifier.js';
+import type { SafetyReplies } from '../safety-questions/safety-questions.schemas.js';
+import { SafetyQuestionsService } from '../safety-questions/safety-questions.service.js';
 import { OfferBuilder } from './offer-builder.js';
 import type { SendOffers } from './offers.schemas.js';
 import { Quote, type QuoteDocument } from './quote.schema.js';
@@ -30,6 +32,7 @@ export class OffersService {
     private readonly builder: OfferBuilder,
     private readonly notifier: PatientNotifier,
     private readonly placeNotifier: PlaceNotifier,
+    private readonly safety: SafetyQuestionsService,
   ) {}
 
   /** The newest offers, while the patient can still choose from them. */
@@ -110,6 +113,7 @@ export class OffersService {
     userId: Types.ObjectId,
     reference: string,
     offerId: string,
+    safety?: SafetyReplies,
   ): Promise<void> {
     const branchIds = await this.workflow.change(
       { userId, reference },
@@ -125,12 +129,16 @@ export class OffersService {
         if (Math.min(+quote.expiresAt, firstSlot) <= Date.now()) {
           throw new ApiException('offers_expired');
         }
+        const answers = await this.safety.readAnswers(offer.visits, safety);
         quote.acceptedOfferId = offer._id;
         await quote.save({ session });
         await this.bookings.createForVisits(
           request,
           quote._id,
-          offer.visits,
+          offer.visits.map((visit, index) => ({
+            visit,
+            safety: answers[index],
+          })),
           session,
         );
         request.offersExpireAt = undefined;

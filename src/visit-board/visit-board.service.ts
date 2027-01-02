@@ -11,6 +11,10 @@ import { StatusEvent } from '../lab-scan-requests/status-event.schema.js';
 import { Branch } from '../providers/branch.schema.js';
 import { Provider } from '../providers/provider.schema.js';
 import {
+  toSafetyResponse,
+  type SafetyResponse,
+} from '../safety-questions/safety.response.js';
+import {
   toVisitResponse,
   type VisitResponse,
 } from '../visits/visit.response.js';
@@ -43,6 +47,8 @@ export interface VisitDetails extends BoardVisit {
   /** Empty for a doctor, where the price is one fee. */
   lines: VisitResponse['lines'];
   homeCollectionFee: number | null;
+  /** Null for a doctor, and for a scan that asked nothing. */
+  safety: SafetyResponse | null;
   /** The request it came from, such as YC-482175. */
   reference: string | null;
   steps: {
@@ -136,6 +142,7 @@ export class VisitBoardService {
         homeCollectionFee === null ? null : (request?.homeAddress ?? null),
       lines,
       homeCollectionFee,
+      safety: toSafetyResponse(booking.safety),
       reference: request?.reference ?? null,
       steps: await this.toSteps(bookingSteps(booking, events)),
     };
@@ -156,6 +163,7 @@ export class VisitBoardService {
       homeAddress: row.homeAddress ?? null,
       lines: [],
       homeCollectionFee: null,
+      safety: null,
       reference: null,
       steps: await this.toSteps(appointmentSteps(row.events)),
     };

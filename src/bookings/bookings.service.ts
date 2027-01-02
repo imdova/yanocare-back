@@ -13,6 +13,7 @@ import {
 } from '../lab-scan-requests/request-workflow.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
 import { PlaceNotifier } from '../notifications/place-notifier.js';
+import { needsReview } from '../safety-questions/safety-answers.schema.js';
 import { cairoDate, isBookableDate } from '../shared/cairo-date.js';
 import { visitTotal } from '../visits/visit-total.js';
 import { requestStatusFrom, type BookingStatus } from './booking-status.js';
@@ -21,7 +22,7 @@ import {
   BookingsRepository,
   type BookingFilter,
 } from './bookings.repository.js';
-import type { BookingFeedback, Review } from './bookings.schemas.js';
+import type { BookingFeedback, Review, Slot } from './bookings.schemas.js';
 
 /** One visit, and the staff member changing it. */
 export interface StaffAction {
@@ -166,7 +167,8 @@ export class BookingsService {
   }
 
   /** The place agreed to the items, the price and this time. */
-  async confirm({ actor, code }: StaffAction, slotAt: Date): Promise<void> {
+  async confirm({ actor, code }: StaffAction, slot: Slot): Promise<void> {
+    const slotAt = new Date(slot.slotAt);
     const change = await this.changeAsStaff(actor, code, (booking) => {
       requireBooking(booking, 'awaiting');
       const agreed = booking.requestedDate
@@ -175,6 +177,7 @@ export class BookingsService {
       if (!agreed || +slotAt <= Date.now()) {
         throw new ApiException('slot_invalid');
       }
+      requireSafetyReview(booking, actor, slot);
       confirmAt(booking, slotAt);
       return { reason: `${code} confirmed` };
     });
@@ -184,12 +187,15 @@ export class BookingsService {
   }
 
   /** Same items and price at another time. The patient decides. */
-  async propose({ actor, code }: StaffAction, slotAt: Date): Promise<void> {
+  async propose({ actor, code }: StaffAction, slot: Slot): Promise<void> {
+    const slotAt = new Date(slot.slotAt);
     if (!isBookableDate(cairoDate(slotAt)) || +slotAt <= Date.now()) {
       throw new ApiException('slot_invalid');
     }
     const { request } = await this.changeAsStaff(actor, code, (booking) => {
       requireBooking(booking, 'awaiting');
+      // The patient's yes confirms it, so the place reads the answers now.
+      requireSafetyReview(booking, actor, slot);
       booking.proposedSlotAt = slotAt;
       return { reason: `${code}: another time offered` };
     });
@@ -315,6 +321,18 @@ function requireBooking(
 
 function isSame(a: Date | undefined, b: Date): boolean {
   return a?.getTime() === b.getTime();
+}
+
+/** A place cannot agree to a time before it reads answers that need it. */
+function requireSafetyReview(
+  { safety }: BookingDocument,
+  actor: UserDocument,
+  { safetyReviewed }: Slot,
+): void {
+  if (!safety || safety.reviewedAt || !needsReview(safety)) return;
+  if (!safetyReviewed) throw new ApiException('safety_review_needed');
+  safety.reviewedAt = new Date();
+  safety.reviewedByUserId = actor._id;
 }
 
 function confirmAt(booking: BookingDocument, slotAt: Date): void {

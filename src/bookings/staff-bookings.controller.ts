@@ -58,9 +58,9 @@ export class StaffBookingsController {
   confirm(
     @CurrentUser() actor: UserDocument,
     @Param('code', { schema: bookingCodeSchema }) code: string,
-    @Body({ schema: slotSchema }) { slotAt }: Slot,
+    @Body({ schema: slotSchema }) slot: Slot,
   ): Promise<void> {
-    return this.bookings.confirm({ actor, code }, new Date(slotAt));
+    return this.bookings.confirm({ actor, code }, slot);
   }
 
   @Post(':code/propose')
@@ -69,9 +69,9 @@ export class StaffBookingsController {
   propose(
     @CurrentUser() actor: UserDocument,
     @Param('code', { schema: bookingCodeSchema }) code: string,
-    @Body({ schema: slotSchema }) { slotAt }: Slot,
+    @Body({ schema: slotSchema }) slot: Slot,
   ): Promise<void> {
-    return this.bookings.propose({ actor, code }, new Date(slotAt));
+    return this.bookings.propose({ actor, code }, slot);
   }
 
   @Post(':code/decline')

@@ -101,6 +101,48 @@ export const apiErrors = {
       en: 'Choose right or left for the scan.',
     },
   },
+  contrast_required: {
+    status: HttpStatus.BAD_REQUEST,
+    message: {
+      ar: 'قول الأشعة بصبغة ولا من غير.',
+      en: 'Say whether the scan is with contrast or without.',
+    },
+  },
+  contrast_unknown: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'لسه مش معروف الأشعة بصبغة ولا من غير. حدّدها في البنود، أو اسأل المريض.',
+      en: 'It is not clear if the scan needs contrast. Settle it in the items, or ask the patient.',
+    },
+  },
+  safety_answers_needed: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'محتاجين إجاباتك على أسئلة الأمان الأول. حدّث الصفحة وجاوب عليها.',
+      en: 'We need your answers to the safety questions first. Reload the page to answer them.',
+    },
+  },
+  safety_review_needed: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'راجع إجابات الأمان الأول، وبعدها أكّد الميعاد.',
+      en: 'Review the safety answers first, then confirm the time.',
+    },
+  },
+  safety_draft_changed: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'المسودة اتغيرت من مكان تاني. افتح الصفحة تاني وراجعها.',
+      en: 'The draft was changed somewhere else. Open the page again and check it.',
+    },
+  },
+  safety_group_empty: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'لازم يكون فيه سؤال واحد على الأقل للرنين وللمقطعية وللصبغة.',
+      en: 'MRI, CT and contrast each need at least one question.',
+    },
+  },
   request_empty: {
     status: HttpStatus.BAD_REQUEST,
     message: {
