@@ -140,6 +140,12 @@ export class PriceBoardService {
     return this.listChanges({ branchId: new Types.ObjectId(id) }, shownChanges);
   }
 
+  /** How many places offer each item to patients today. */
+  async countPlaces(): Promise<Map<string, number>> {
+    const items = await this.compare();
+    return new Map(items.map(({ slug, places }) => [slug, places]));
+  }
+
   async compare(): Promise<ComparedItem[]> {
     const items = await this.items();
     const offers = await this.offers(items.map(({ slug }) => slug));

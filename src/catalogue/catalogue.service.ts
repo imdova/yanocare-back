@@ -30,6 +30,9 @@ export interface CatalogueEntry extends CatalogueItemResponse {
   searchTerms: string[];
 }
 
+/** Words that found nothing when patients typed them. */
+export type MissedSearch = Pick<EmptySearch, 'text' | 'count' | 'lastAt'>;
+
 @Injectable()
 export class CatalogueService {
   constructor(
@@ -66,9 +69,27 @@ export class CatalogueService {
     return found;
   }
 
-  /** Words people typed that found nothing, the most common first. */
-  listEmptySearches(): Promise<EmptySearch[]> {
-    return this.emptySearches.find().sort({ count: -1 }).limit(50).exec();
+  /** Words people typed that still find nothing, the most common first. */
+  async listEmptySearches(): Promise<MissedSearch[]> {
+    const [missed, items] = await Promise.all([
+      this.emptySearches
+        .find({ ignored: { $ne: true } })
+        .sort({ count: -1, lastAt: -1 })
+        .limit(200)
+        .lean(),
+      this.items.find({ active: true }).select('searchTerms').lean(),
+    ]);
+    const isFound = (text: string) =>
+      items.some(({ searchTerms }) => matchRank(searchTerms, text) !== null);
+    return missed
+      .filter(({ text }) => !isFound(text))
+      .slice(0, 50)
+      .map(({ text, count, lastAt }) => ({ text, count, lastAt }));
+  }
+
+  /** Words that are not about a test or a scan. They stay off the list. */
+  async ignoreSearch(text: string): Promise<void> {
+    await this.emptySearches.updateOne({ text }, { ignored: true });
   }
 
   /** Hidden items too, with the words that find them. */
@@ -81,29 +102,45 @@ export class CatalogueService {
     }));
   }
 
-  /** Adds an item, or changes one. Its slug and kind never change. */
-  async save(slug: string, input: SaveCatalogueItem): Promise<void> {
-    const { kind, name, synonyms, needsSide, active, includes, audience } =
-      input;
+  /** Never changes an item that already has this slug. */
+  async add(slug: string, input: SaveCatalogueItem): Promise<void> {
+    if (await this.items.exists({ slug })) {
+      throw new ApiException('item_exists');
+    }
+    const fields = await this.toFields(input);
+    await this.items.create({ ...fields, slug, kind: input.kind });
+  }
+
+  /** Its slug and kind never change. */
+  async change(slug: string, input: SaveCatalogueItem): Promise<void> {
+    const { matchedCount } = await this.items.updateOne(
+      { slug },
+      await this.toFields(input),
+      { runValidators: true },
+    );
+    if (matchedCount === 0) throw new ApiException('item_not_found');
+  }
+
+  private async toFields({
+    name,
+    synonyms,
+    needsSide,
+    active,
+    includes,
+    audience,
+  }: SaveCatalogueItem) {
     // Every test must exist, so a package never lists an empty name.
     await this.requireAll(includes);
     const terms = [name.ar, name.en, ...synonyms].map(normalizeSearchText);
-    await this.items.updateOne(
-      { slug },
-      {
-        $set: {
-          nameAr: name.ar,
-          nameEn: name.en,
-          searchTerms: [...new Set(terms.filter(Boolean))],
-          needsSide,
-          active,
-          includes,
-          audience,
-        },
-        $setOnInsert: { kind },
-      },
-      { upsert: true, runValidators: true },
-    );
+    return {
+      nameAr: name.ar,
+      nameEn: name.en,
+      searchTerms: [...new Set(terms.filter(Boolean))],
+      needsSide,
+      active,
+      includes,
+      audience,
+    };
   }
 
   /** Never keeps numbers, which could be a phone or an ID. */

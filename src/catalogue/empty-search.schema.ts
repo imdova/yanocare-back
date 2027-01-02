@@ -11,6 +11,10 @@ export class EmptySearch {
 
   @Prop({ type: Date, required: true })
   lastAt: Date;
+
+  /** Someone decided that these words are not about a test or a scan. */
+  @Prop({ type: Boolean })
+  ignored?: boolean;
 }
 
 export const EmptySearchSchema = SchemaFactory.createForClass(EmptySearch);

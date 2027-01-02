@@ -79,7 +79,9 @@ describe('Account, catalogue and settings (e2e)', () => {
     await search('تحليل غير موجود');
     await search('01012345678');
     const { body } = await clinic.call(admin, 'get', '/admin/catalogue');
-    expect(body.emptySearches).toEqual([{ text: 'تحليل غير موجود', count: 2 }]);
+    expect(body.emptySearches).toMatchObject([
+      { text: 'تحليل غير موجود', count: 2 },
+    ]);
   });
 
   it('adds and hides items, and a new deploy keeps that', async () => {
@@ -92,7 +94,11 @@ describe('Account, catalogue and settings (e2e)', () => {
     };
     const save = (slug: string, body: object) =>
       clinic.call(admin, 'put', `/admin/catalogue/${slug}`, body).expect(204);
-    await save('zinc', item);
+    const add = (slug: string, body: object) =>
+      clinic.call(admin, 'post', `/admin/catalogue/${slug}`, body);
+    await clinic.call(admin, 'put', '/admin/catalogue/zinc', item).expect(404);
+    await add('zinc', item).expect(204);
+    await add('zinc', item).expect(409);
     await save('tsh', { ...item, name: { ar: 'تي اس اتش', en: 'TSH' } });
     await test.seed();
     const names = async () =>
@@ -105,6 +111,41 @@ describe('Account, catalogue and settings (e2e)', () => {
     await clinic
       .call(clinic.staff, 'put', '/admin/catalogue/zinc', item)
       .expect(403);
+  });
+
+  it('takes a failed search off the list once it is solved', async () => {
+    const search = (q: string) =>
+      test
+        .http()
+        .get(`/api/v1/catalogue/search?q=${encodeURIComponent(q)}`)
+        .expect(200);
+    await search('كوكتيل');
+    await search('سلينيوم');
+    const missed = async () =>
+      (
+        await clinic.call(admin, 'get', '/admin/catalogue').expect(200)
+      ).body.emptySearches.map(({ text }: { text: string }) => text);
+    expect(await missed()).toEqual(
+      expect.arrayContaining(['كوكتيل', 'سلينيوم']),
+    );
+    await clinic
+      .call(admin, 'post', '/admin/catalogue/searches/ignore', {
+        text: 'كوكتيل',
+      })
+      .expect(204);
+    await clinic
+      .call(admin, 'post', '/admin/catalogue/selenium', {
+        kind: 'test',
+        name: { ar: 'سلينيوم', en: 'Selenium' },
+        synonyms: [],
+        needsSide: false,
+        active: true,
+      })
+      .expect(204);
+    await search('كوكتيل');
+    const left = await missed();
+    expect(left).not.toContain('كوكتيل');
+    expect(left).not.toContain('سلينيوم');
   });
 
   it('opens a service in one area, and records who did it', async () => {
