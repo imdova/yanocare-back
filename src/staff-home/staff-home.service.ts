@@ -57,12 +57,12 @@ export class StaffHomeService {
   }
 
   private async operations(): Promise<StaffHomeResponse['operations']> {
-    const [oldest, visits, { total }] = await Promise.all([
+    const [oldest, visits, week] = await Promise.all([
       this.oldestRequest(),
       this.visits.list(),
-      this.reports.lastDays(7),
+      this.reports.lastWeek(),
     ]);
-    return { oldest, visits, week: total };
+    return { oldest, visits, week };
   }
 
   private async oldestRequest(): Promise<OldestRequest | null> {

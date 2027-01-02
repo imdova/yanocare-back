@@ -1,3 +1,5 @@
+import { middleOf } from '../shared/middle-of.js';
+
 /** What is known about one request, whatever its status is now. */
 export interface RequestFacts {
   area: string;
@@ -27,9 +29,9 @@ export function summarise(facts: RequestFacts[]): Summary {
   const count = (test: (fact: RequestFacts) => boolean) =>
     facts.filter(test).length;
   const answers = facts.flatMap(({ priceAnswers }) => priceAnswers);
-  const waits = facts
-    .flatMap(({ sentAt, offeredAt }) => (offeredAt ? [offeredAt - sentAt] : []))
-    .sort((a, b) => a - b);
+  const waits = facts.flatMap(({ sentAt, offeredAt }) =>
+    offeredAt ? [offeredAt - sentAt] : [],
+  );
   return {
     requests: facts.length,
     offered: waits.length,
@@ -39,8 +41,6 @@ export function summarise(facts: RequestFacts[]): Summary {
     priceAnswers: answers.length,
     priceMatched: answers.filter(Boolean).length,
     typicalMinutes:
-      waits.length > 0
-        ? Math.round(waits[Math.floor((waits.length - 1) / 2)] / 60_000)
-        : null,
+      waits.length > 0 ? Math.round(middleOf(waits) / 60_000) : null,
   };
 }

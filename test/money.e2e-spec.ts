@@ -4,6 +4,8 @@ import { cairoDate } from '../src/shared/cairo-date.js';
 import { Clinic, labSlot, scanSlot } from './clinic.js';
 import { startTestApp, type TestApp } from './test-app.js';
 
+type Count = { id: string; completed: number };
+
 describe('Commission, disputes and reports (e2e)', () => {
   let test: TestApp;
   let clinic: Clinic;
@@ -148,6 +150,30 @@ describe('Commission, disputes and reports (e2e)', () => {
     expect(report.total.covered).toBe(report.total.requests);
     expect(report.areas[0].area.en).toBe('Maadi');
     expect(report.total.priceMatched).toBeLessThan(report.total.priceAnswers);
+
+    const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0);
+    expect(sum(Object.values(report.stages))).toBe(report.total.requests);
+    expect(report.bars).toHaveLength(7);
+    expect(report.bars.at(-1).requests).toBe(report.total.requests);
+    expect(sum(report.bars.map((bar: Count) => bar.completed))).toBe(
+      report.total.completed,
+    );
+    expect(report.previous).toMatchObject({
+      requests: 0,
+      typicalMinutes: null,
+    });
+    expect(report.pilot.requests).toBe(report.total.requests);
+    const lab = report.places.find(({ id }: Count) => id === labProvider);
+    expect(lab).toMatchObject({ type: 'lab', waiting: 0, declined: 0 });
+    expect(lab.agreed).toBe(lab.asked);
+    expect(lab.absent).toBe(2);
+    expect(lab.typicalMinutes).toBe(0);
+    expect(report.services[0]).toMatchObject({
+      service: 'labs',
+      received: report.total.requests,
+    });
+    expect(JSON.stringify(report)).not.toContain('مريض');
+    await clinic.call(finance, 'get', '/reports?days=8').expect(400);
   });
 
   it('follows what a place paid and still owes', async () => {

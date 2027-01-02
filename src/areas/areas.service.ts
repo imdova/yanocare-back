@@ -32,6 +32,17 @@ export class AreasService {
     );
   }
 
+  /** For what already happened, so areas that closed since are here too. */
+  async allNamesById(): Promise<Map<string, LocalizedText>> {
+    const areas = await this.areas.listAll();
+    return new Map(
+      areas.map(({ _id, nameAr, nameEn }) => [
+        _id.toString(),
+        { ar: nameAr, en: nameEn },
+      ]),
+    );
+  }
+
   /** Closed areas too. */
   async listAll(): Promise<(AreaResponse & { active: boolean })[]> {
     const areas = await this.areas.listAll();
