@@ -12,6 +12,10 @@ export class Patient {
 
   @Prop({ type: String, required: true, enum: ['self', 'family'] })
   relation: 'self' | 'family';
+
+  /** Taken off the patient's own list. What was sent for them stays. */
+  @Prop({ type: Date })
+  hiddenAt?: Date;
 }
 
 export type PatientDocument = HydratedDocument<Patient>;

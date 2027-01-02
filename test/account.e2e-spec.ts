@@ -30,7 +30,9 @@ describe('Account, catalogue and settings (e2e)', () => {
     ).toEqual([mine.reference]);
     expect(body.consents).toHaveLength(2);
     const people = await clinic.call(mine.cookie, 'get', '/account/people');
-    expect(people.body).toEqual([{ name: 'مريض تجريبي', relation: 'self' }]);
+    expect(people.body).toMatchObject([
+      { name: 'مريض تجريبي', relation: 'self', isBusy: true },
+    ]);
   });
 
   it('stops using health data when consent is withdrawn', async () => {

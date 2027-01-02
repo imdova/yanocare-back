@@ -5,6 +5,7 @@ import { itemKey } from './item-key.js';
 import { bodySides } from './lab-scan-request.schema.js';
 import { isBookableDate } from '../shared/cairo-date.js';
 import { clarificationAnswers } from './clarification.schema.js';
+import { patientSchema } from '../shared/patient.schema.js';
 
 /** Change these together with the sentences shown on the website. */
 export const healthConsentVersions = {
@@ -45,10 +46,7 @@ const requestSchema = z
     homeCollection: z.boolean().default(false),
     /** Needed when the sample is taken at home. */
     homeAddress: z.string().trim().min(10).max(300).optional(),
-    patient: z.strictObject({
-      relation: z.enum(['self', 'family']),
-      name: z.string().trim().min(2).max(80),
-    }),
+    patient: patientSchema,
     locale: z.enum(['ar', 'en']).default('ar'),
     /** From the address of the advert, such as "facebook / january". */
     campaign: z

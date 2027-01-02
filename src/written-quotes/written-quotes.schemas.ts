@@ -11,6 +11,7 @@ import {
   quotedServices,
   startTimes,
 } from './quote-request.schema.js';
+import { patientSchema } from '../shared/patient.schema.js';
 
 export const quoteReferenceSchema = z.string().regex(/^YQ-\d{6}$/);
 const line = z.string().trim().min(2).max(160);
@@ -31,10 +32,7 @@ export const createQuoteRequestSchema = jsonForm(
         .optional(),
       area: slugSchema,
       when: z.enum(startTimes),
-      patient: z.strictObject({
-        relation: z.enum(['self', 'family']),
-        name: z.string().trim().min(2).max(80),
-      }),
+      patient: patientSchema,
       locale: z.enum(['ar', 'en']).default('ar'),
       healthConsent: z.literal(true),
       termsConsent: z.literal(true),

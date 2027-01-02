@@ -8,6 +8,7 @@ import {
   deliveryTimes,
   substituteChoices,
 } from './medicine-order.schema.js';
+import { patientSchema } from '../shared/patient.schema.js';
 
 export const orderReferenceSchema = z.string().regex(/^YM-\d{6}$/);
 const medicine = z.string().trim().min(2).max(120);
@@ -23,10 +24,7 @@ export const createOrderSchema = jsonForm(
     address: z.string().trim().min(10).max(300),
     deliverAt: z.enum(deliveryTimes),
     substitutes: z.enum(substituteChoices),
-    patient: z.strictObject({
-      relation: z.enum(['self', 'family']),
-      name: z.string().trim().min(2).max(80),
-    }),
+    patient: patientSchema,
     locale: z.enum(['ar', 'en']).default('ar'),
     healthConsent: z.literal(true),
     termsConsent: z.literal(true),

@@ -128,11 +128,10 @@ export class AppointmentsRepository {
     );
   }
 
-  async eraseWords(userId: Types.ObjectId): Promise<void> {
-    await this.appointments.updateMany(
-      { userId },
-      { $unset: { homeAddress: 1, reason: 1 } },
-    );
+  async eraseWords(filter: QueryFilter<Appointment>): Promise<void> {
+    await this.appointments.updateMany(filter, {
+      $unset: { homeAddress: 1, reason: 1 },
+    });
   }
 
   private async guardSlot<T>(work: () => Promise<T>): Promise<T> {

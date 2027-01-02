@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Types } from 'mongoose';
 import { AuditService } from '../audit/audit.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import type { UserDocument } from '../auth/user.schema.js';
@@ -9,21 +10,30 @@ import { BookingsRepository } from '../bookings/bookings.repository.js';
 import { BookingsService } from '../bookings/bookings.service.js';
 import { EnquiriesService } from '../enquiries/enquiries.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
+import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { toLabScanRequestResponse } from '../lab-scan-requests/lab-scan-request.response.js';
-import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
 import { LabScanRequestsService } from '../lab-scan-requests/lab-scan-requests.service.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
-import type { RequestStatus } from '../lab-scan-requests/request-status.js';
 import { PersonalData } from '../personal-data/personal-data.js';
 import { ServiceInterestsRepository } from '../service-interests/service-interests.repository.js';
+import { isOpen, SentService } from './sent.service.js';
 
-const closedStatuses: RequestStatus[] = ['completed', 'no_show', 'cancelled'];
-const isOpen = ({ status }: LabScanRequestDocument) =>
-  !closedStatuses.includes(status);
+const lateArrival = 2 * 60 * 60 * 1000;
 
-export interface PersonResponse {
-  name: string;
-  relation: 'self' | 'family';
+/** What the lists of each service do not say themselves. */
+export interface AccountSummary {
+  /** Who each thing is for, by its number. */
+  names: Record<string, string>;
+  /** Requests where a place offered another time. */
+  newTimes: string[];
+  /** Confirmed visits to labs and scan centres that are still ahead. */
+  visits: {
+    reference: string;
+    slotAt: string;
+    place: LocalizedText;
+    branch: LocalizedText;
+    isHome: boolean;
+  }[];
 }
 
 /** What a patient may see, take away and delete. */
@@ -31,6 +41,7 @@ export interface PersonResponse {
 export class AccountService {
   constructor(
     private readonly records: PatientRecords,
+    private readonly sent: SentService,
     private readonly requests: LabScanRequestsService,
     private readonly bookings: BookingsService,
     private readonly bookingRecords: BookingsRepository,
@@ -42,17 +53,49 @@ export class AccountService {
     private readonly audit: AuditService,
   ) {}
 
-  async people(user: UserDocument): Promise<PersonResponse[]> {
-    return (await this.records.people(user._id)).map(({ name, relation }) => ({
-      name,
-      relation,
-    }));
+  async summary(userId: Types.ObjectId): Promise<AccountSummary> {
+    const [sent, people, bookings, requests] = await Promise.all([
+      this.sent.list(userId),
+      this.records.everyone(userId),
+      this.bookingRecords.listForUser(userId),
+      this.records.allRequests(userId),
+    ]);
+    const nameOf = new Map(people.map(({ _id, name }) => [String(_id), name]));
+    const referenceOf = new Map(
+      requests.map(({ _id, reference }) => [_id.toString(), reference]),
+    );
+    const newTimes = await this.bookingRecords.withNewTime(
+      requests.map(({ _id }) => _id),
+    );
+    // Someone who is on the way or late still needs the address.
+    const since = Date.now() - lateArrival;
+    return {
+      names: Object.fromEntries(
+        sent.flatMap(({ reference, patientId }) => {
+          const name = nameOf.get(patientId ?? '');
+          return reference && name ? [[reference, name]] : [];
+        }),
+      ),
+      newTimes: [...newTimes].flatMap((id) => referenceOf.get(id) ?? []),
+      visits: bookings
+        .filter(
+          ({ status, visit }) =>
+            status === 'confirmed' && visit.slotAt.getTime() > since,
+        )
+        .map(({ requestId, visit }) => ({
+          reference: referenceOf.get(requestId.toString()) ?? '',
+          slotAt: visit.slotAt.toISOString(),
+          place: { ar: visit.providerAr, en: visit.providerEn },
+          branch: { ar: visit.branchAr, en: visit.branchEn },
+          isHome: visit.homeCollectionFee !== undefined,
+        })),
+    };
   }
 
   /** Everything we hold, in a file a person or a program can read. */
   async export(user: UserDocument): Promise<object> {
     const [people, requests, bookings, consents, messages] = await Promise.all([
-      this.people(user),
+      this.records.everyone(user._id),
       this.records.allRequests(user._id),
       this.bookingRecords.listForUser(user._id),
       this.records.allConsents(user._id),
@@ -64,7 +107,7 @@ export class AccountService {
     return {
       ...(await this.personalData.export(user._id)),
       mobile: user.mobile,
-      people,
+      people: people.map(({ name, relation }) => ({ name, relation })),
       messages,
       requests: requests.map((request) => ({
         ...toLabScanRequestResponse(request),
@@ -85,14 +128,10 @@ export class AccountService {
     };
   }
 
-  /** Cancels the request if it is open, and erases its prescription. */
+  /** From the page of the request itself. */
   async withdrawConsent(user: UserDocument, reference: string): Promise<void> {
     const request = await this.requests.get(user._id, reference);
-    if (isOpen(request)) {
-      await this.bookings.cancelRequest(user._id, reference);
-    }
-    await this.records.erasePrescriptions([request._id]);
-    await this.records.recordWithdrawal(request);
+    await this.sent.withdraw(user._id, request._id.toString());
   }
 
   /** Cannot be undone. Money totals stay, without a name or a number. */
