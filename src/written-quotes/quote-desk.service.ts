@@ -6,6 +6,10 @@ import { AuditService } from '../audit/audit.service.js';
 import { UsersService, type Actor } from '../auth/users.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
+import {
+  TeamRulesService,
+  type Deadline,
+} from '../team-rules/team-rules.service.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
 import { cairoDate } from '../shared/cairo-date.js';
 import {
@@ -27,6 +31,8 @@ export interface QuoteRow extends Pick<
 > {
   careType: string | null;
   statusSince: string;
+  /** When the next step is late. Null when it has no limit. */
+  dueAt: string | null;
   area: LocalizedText | null;
   askedCount: number;
   quoteCount: number;
@@ -51,6 +57,15 @@ export interface QuoteFile extends QuoteRequestResponse {
   })[];
 }
 
+/** The first quotes, and the call that the patient asked for. */
+function dueAtOf(
+  { status, statusSince }: Pick<QuoteRequest, 'status' | 'statusSince'>,
+  deadline: Deadline,
+): Date | null {
+  if (status === 'submitted') return deadline('quote', statusSince);
+  return status === 'chosen' ? deadline('quoteCall', statusSince) : null;
+}
+
 /** What our own team sees of surgery and home care requests. */
 @Injectable()
 export class QuoteDeskService {
@@ -61,6 +76,7 @@ export class QuoteDeskService {
     private readonly users: UsersService,
     private readonly areas: AreasService,
     private readonly audit: AuditService,
+    private readonly rules: TeamRulesService,
   ) {}
 
   /** The longest wait first. Finished requests show the newest. */
@@ -68,12 +84,13 @@ export class QuoteDeskService {
     turn: QuoteTurn,
   ): Promise<{ counts: Record<QuoteTurn, number>; requests: QuoteRow[] }> {
     const today = cairoDate(new Date());
-    const [requests, areas, ...counts] = await Promise.all([
+    const [requests, areas, deadline, ...counts] = await Promise.all([
       this.requests
         .find(inTurn(turn, today))
         .sort({ statusSince: turn === 'done' ? -1 : 1 })
         .limit(100),
       this.areas.namesById(),
+      this.rules.deadlines(),
       ...quoteTurns.map((name) =>
         this.requests.countDocuments(inTurn(name, today)),
       ),
@@ -90,6 +107,7 @@ export class QuoteDeskService {
         when: request.when,
         status: request.status,
         statusSince: request.statusSince.toISOString(),
+        dueAt: dueAtOf(request, deadline)?.toISOString() ?? null,
         area: areas.get(request.areaId.toString()) ?? null,
         askedCount: request.asked.length,
         quoteCount: request.quotes.length,

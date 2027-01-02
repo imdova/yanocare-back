@@ -24,8 +24,42 @@ export const auditActions = [
   'patient_searched',
   'patient_file_opened',
   'campaign_changed',
+  'rules_changed',
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
+
+/** What an entry is about, so that one kind can be read alone. */
+export const auditGroups = {
+  private: [
+    'prescription_viewed',
+    'order_file_viewed',
+    'quote_file_viewed',
+    'interests_exported',
+    'patient_searched',
+    'patient_file_opened',
+    'account_deleted',
+  ],
+  access: ['staff_changed', 'password_reset'],
+  places: [
+    'place_changed',
+    'branch_changed',
+    'branch_opened',
+    'branch_closed',
+    'prices_changed',
+    'contract_changed',
+    'doctor_changed',
+    'doctor_opened',
+    'doctor_closed',
+  ],
+  settings: [
+    'service_changed',
+    'area_changed',
+    'catalogue_changed',
+    'campaign_changed',
+    'rules_changed',
+  ],
+} as const satisfies Record<string, AuditAction[]>;
+export type AuditGroup = keyof typeof auditGroups;
 
 /** What staff did with private data or access. Rows are added, never changed. */
 @Schema({ collection: 'auditLogs' })
@@ -45,3 +79,4 @@ export class AuditLog {
 }
 export const AuditLogSchema = SchemaFactory.createForClass(AuditLog);
 AuditLogSchema.index({ entity: 1, at: -1 });
+AuditLogSchema.index({ at: -1 });

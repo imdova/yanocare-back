@@ -35,11 +35,6 @@ export class UsersService {
     );
   }
 
-  async emailsOf(ids: Types.ObjectId[]): Promise<Map<string, string>> {
-    const users = await this.users.find({ _id: { $in: ids } });
-    return new Map(users.map((u) => [u._id.toString(), u.email ?? '']));
-  }
-
   /** A way to say who did something. Patients and places are never named. */
   async actorsOf(
     ids: Types.ObjectId[],

@@ -43,6 +43,11 @@ export class AreasService {
     );
   }
 
+  async idsBySlug(): Promise<Map<string, string>> {
+    const areas = await this.areas.listAll();
+    return new Map(areas.map(({ _id, slug }) => [slug, _id.toString()]));
+  }
+
   /** Closed areas too. */
   async listAll(): Promise<(AreaResponse & { active: boolean })[]> {
     const areas = await this.areas.listAll();

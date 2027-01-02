@@ -6,6 +6,10 @@ import { AuditService } from '../audit/audit.service.js';
 import { UsersService, type Actor } from '../auth/users.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
+import {
+  TeamRulesService,
+  type Deadline,
+} from '../team-rules/team-rules.service.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
 import {
   ProvidersService,
@@ -46,6 +50,8 @@ export interface OrderRow extends Pick<
 > {
   /** When the next step started to wait. */
   since: string;
+  /** When that is late. Null for steps without a limit. */
+  dueAt: string | null;
   area: LocalizedText | null;
   itemCount: number;
   fileCount: number;
@@ -96,6 +102,7 @@ export class OrderDeskService {
     private readonly users: UsersService,
     private readonly areas: AreasService,
     private readonly audit: AuditService,
+    private readonly rules: TeamRulesService,
   ) {}
 
   /** The longest wait first. Finished orders show the newest. */
@@ -103,7 +110,7 @@ export class OrderDeskService {
     turn: OrderTurn,
   ): Promise<{ counts: Record<OrderTurn, number>; orders: OrderRow[] }> {
     const order = turn === 'done' ? -1 : 1;
-    const [orders, areas, ...counts] = await Promise.all([
+    const [orders, areas, deadline, ...counts] = await Promise.all([
       this.orders
         .find(ordersOf[turn])
         .sort(
@@ -113,6 +120,7 @@ export class OrderDeskService {
         )
         .limit(100),
       this.areas.namesById(),
+      this.rules.deadlines(),
       ...orderTurns.map((name) => this.orders.countDocuments(ordersOf[name])),
     ]);
     const places = await this.places(orders.flatMap((o) => o.branchId ?? []));
@@ -126,7 +134,8 @@ export class OrderDeskService {
           reference: row.reference,
           status: row.status,
           deliverAt: row.deliverAt,
-          since: sinceOf(row),
+          since: sinceOf(row).toISOString(),
+          dueAt: dueAtOf(row, deadline)?.toISOString() ?? null,
           area: areas.get(row.areaId.toString()) ?? null,
           itemCount: row.items.length,
           fileCount: row.files.length,
@@ -156,7 +165,7 @@ export class OrderDeskService {
       ]);
     return {
       ...toOrderResponse(order, places.get(String(order.branchId))),
-      since: sinceOf(order),
+      since: sinceOf(order).toISOString(),
       area: areas.get(order.areaId.toString()) ?? null,
       files: order.files.map(({ _id, type }) => ({
         id: _id.toString(),
@@ -219,10 +228,18 @@ const hasOpenReturn = ({ return: back }: MedicineOrderDocument) =>
   back !== undefined && back.answer === undefined;
 
 const sinceOf = (order: MedicineOrderDocument) =>
-  (hasOpenReturn(order)
-    ? order.return!.askedAt
-    : order.statusSince
-  ).toISOString();
+  hasOpenReturn(order) ? order.return!.askedAt : order.statusSince;
+
+/** After the pharmacy starts to prepare it, nobody promised a time. */
+function dueAtOf(
+  order: MedicineOrderDocument,
+  deadline: Deadline,
+): Date | null {
+  if (hasOpenReturn(order)) return deadline('orderReturn', sinceOf(order));
+  return ['submitted', 'checking', 'priced', 'accepted'].includes(order.status)
+    ? deadline('order', order.statusSince)
+    : null;
+}
 
 const namesOf = ({ provider, branch }: BranchOfProvider) => ({
   provider: { ar: provider.nameAr, en: provider.nameEn },

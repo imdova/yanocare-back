@@ -81,7 +81,12 @@ describe('The file of a place (e2e)', () => {
       'get',
       '/staff/home/tasks',
     );
-    expect(tasks).toContainEqual({ key: 'licences', count: 1, since: null });
+    expect(tasks).toContainEqual({
+      key: 'licences',
+      count: 1,
+      since: null,
+      dueAt: null,
+    });
 
     await call('put', `/branches/${branchId}/verified`, {
       verified: false,

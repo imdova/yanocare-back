@@ -21,6 +21,7 @@ import {
   type BoardVisit,
   type WithDates,
 } from './board-visit.response.js';
+import { TeamRulesService } from '../team-rules/team-rules.service.js';
 import { boardViews, type BoardView } from './visit-board.schemas.js';
 import {
   appointmentSteps,
@@ -63,6 +64,7 @@ export class VisitBoardService {
     @InjectConnection() private readonly connection: Connection,
     private readonly records: PatientRecords,
     private readonly users: UsersService,
+    private readonly rules: TeamRulesService,
   ) {}
 
   async list(view: BoardView): Promise<Board> {
@@ -75,7 +77,8 @@ export class VisitBoardService {
       ]);
       return [name, counts[0] + counts[1]] as const;
     };
-    const [counts, bookings, appointments] = await Promise.all([
+    const [deadline, counts, bookings, appointments] = await Promise.all([
+      this.rules.deadlines(),
       Promise.all(boardViews.map(count)),
       this.model(Booking)
         .find(ofBookings[view])
@@ -92,9 +95,9 @@ export class VisitBoardService {
       appointments.map(({ branchId }) => branchId),
     );
     const visits = [
-      ...bookings.map(fromBooking),
+      ...bookings.map((booking) => fromBooking(booking, deadline)),
       ...appointments.map((row) =>
-        fromAppointment(row, places.get(row.branchId.toString())),
+        fromAppointment(row, places.get(row.branchId.toString()), deadline),
       ),
     ].sort(orderOf(view));
     return {
@@ -127,7 +130,7 @@ export class VisitBoardService {
     ]);
     const { lines, homeCollectionFee } = toVisitResponse(booking.visit);
     return {
-      ...fromBooking(booking),
+      ...fromBooking(booking, await this.rules.deadlines()),
       patient: await this.patientOf(booking.userId, request?.patientId),
       homeAddress:
         homeCollectionFee === null ? null : (request?.homeAddress ?? null),
@@ -144,7 +147,11 @@ export class VisitBoardService {
   ): Promise<VisitDetails> {
     const places = await this.placesOf([row.branchId]);
     return {
-      ...fromAppointment(row, places.get(row.branchId.toString())),
+      ...fromAppointment(
+        row,
+        places.get(row.branchId.toString()),
+        await this.rules.deadlines(),
+      ),
       patient: await this.patientOf(row.userId, row.patientId),
       homeAddress: row.homeAddress ?? null,
       lines: [],

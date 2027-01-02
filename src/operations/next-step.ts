@@ -1,17 +1,17 @@
 import type { LabScanRequest } from '../lab-scan-requests/lab-scan-request.schema.js';
+import type { DeadlineKind } from '../team-rules/deadlines.js';
+import type { Deadline } from '../team-rules/team-rules.service.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
 
 export type NextStep =
   'read_prescription' | 'send_offers' | 'call_patient' | 'call_place' | 'visit';
 
-const minute = 60_000;
-
-/** How long each step may take, until the team agrees on its own promise. */
-const allowed: Partial<Record<RequestStatus, number>> = {
-  submitted: 90 * minute,
-  in_review: 90 * minute,
-  needs_answer: 24 * 60 * minute,
-  accepted: 90 * minute,
+/** What each status waits for. The team chose how long that may take. */
+const waitsFor: Partial<Record<RequestStatus, DeadlineKind>> = {
+  submitted: 'request',
+  in_review: 'request',
+  needs_answer: 'patientAnswer',
+  accepted: 'place',
 };
 
 type Facts = Pick<
@@ -43,9 +43,9 @@ export function nextStepOf(
 }
 
 /** A time the team chose, or the usual one for this step. */
-export function dueAtOf(request: Facts): Date | null {
+export function dueAtOf(request: Facts, deadline: Deadline): Date | null {
   if (request.dueAt) return request.dueAt;
   if (request.status === 'quoted') return request.offersExpireAt ?? null;
-  const time = allowed[request.status];
-  return time ? new Date(request.statusSince.getTime() + time) : null;
+  const kind = waitsFor[request.status];
+  return kind ? deadline(kind, request.statusSince) : null;
 }

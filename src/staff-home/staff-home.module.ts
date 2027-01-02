@@ -1,3 +1,4 @@
+import { TeamRulesModule } from '../team-rules/team-rules.module.js';
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
@@ -12,7 +13,7 @@ import { TodayVisitsService } from './today-visits.service.js';
 
 /** Counts what the other areas keep. It owns no data and changes nothing. */
 @Module({
-  imports: [AuditModule, AuthModule, ReportsModule],
+  imports: [TeamRulesModule, AuditModule, AuthModule, ReportsModule],
   controllers: [StaffHomeController, StaffSearchController],
   providers: [
     StaffHomeService,

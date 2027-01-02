@@ -16,7 +16,14 @@ describe('The first page of the team (e2e)', () => {
   const home = async (cookie: string) =>
     (await clinic.call(cookie, 'get', '/staff/home').expect(200)).body;
   const task = (
-    body: { tasks: { key: string; count: number; since: string | null }[] },
+    body: {
+      tasks: {
+        key: string;
+        count: number;
+        since: string | null;
+        dueAt: string | null;
+      }[];
+    },
     key: string,
   ) => body.tasks.find((one) => one.key === key);
 
@@ -25,12 +32,15 @@ describe('The first page of the team (e2e)', () => {
       key: 'requests',
       count: 0,
       since: null,
+      dueAt: null,
     });
     await clinic.newRequest();
     await clinic.newBooking();
     const body = await home(clinic.staff);
     expect(task(body, 'requests')?.count).toBe(1);
-    expect(Date.parse(task(body, 'requests')!.since!)).not.toBeNaN();
+    const { since, dueAt } = task(body, 'requests')!;
+    // An hour and a half, until the team changes it.
+    expect(Date.parse(dueAt!) - Date.parse(since!)).toBe(90 * 60_000);
     // One accepted offer with a lab and a scan centre waits for two answers.
     expect(task(body, 'visits')?.count).toBe(2);
     expect(body.operations.visits).toEqual([]);

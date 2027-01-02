@@ -167,10 +167,11 @@ describe('Account, catalogue and settings (e2e)', () => {
       .expect(204);
     await test.http().get('/api/v1/services?area=badr').expect(404);
     const { body } = await clinic.call(admin, 'get', '/admin/audit');
-    expect(body[0]).toMatchObject({
+    expect(body.entries[0]).toMatchObject({
       action: 'area_changed',
-      entity: 'badr closed',
+      to: 'closed',
+      by: 'team',
     });
-    expect(body[0].email).toContain('@example.com');
+    expect(body.entries[0].about.en).toContain('Badr');
   });
 });

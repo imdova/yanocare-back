@@ -6,6 +6,7 @@ import { normalizeSearchText } from '../catalogue/search-text.js';
 import type { DoctorDocument } from '../doctors/doctor.schema.js';
 import { DoctorsService } from '../doctors/doctors.service.js';
 import { specialties } from '../doctors/specialties.js';
+import { TeamRulesService } from '../team-rules/team-rules.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import {
@@ -34,6 +35,8 @@ const reviewLimit = () => new Date(Date.now() - reviewedFor);
 interface QuestionState {
   /** When the next step started to wait. */
   since: string;
+  /** When an answer is late. Null when nobody waits for one. */
+  dueAt: string | null;
   /** The doctor who has it, or who answered it. */
   doctor: LocalizedText | null;
   sentAt: string | null;
@@ -79,6 +82,7 @@ export class QuestionDeskService {
     private readonly questions: DoctorQuestionsService,
     private readonly doctors: DoctorsService,
     private readonly users: UsersService,
+    private readonly rules: TeamRulesService,
   ) {}
 
   /**
@@ -192,8 +196,9 @@ export class QuestionDeskService {
   private async toRows(
     rows: Parameters<DoctorQuestionsService['toQuestions']>[0],
   ): Promise<QuestionRow[]> {
-    const [questions, doctors] = await Promise.all([
+    const [questions, deadline, doctors] = await Promise.all([
       this.questions.toQuestions(rows),
+      this.rules.deadlines(),
       this.doctorsById(rows.flatMap(({ doctorId }) => doctorId ?? [])),
     ]);
     return questions.map((question, index) => {
@@ -205,11 +210,18 @@ export class QuestionDeskService {
         ? new Date(Date.parse(answer.reviewedAt) + reviewedFor)
         : null;
       const needsReview = reviewOn !== null && reviewOn < new Date();
+      const dueAt =
+        answer || closed
+          ? null
+          : sentAt
+            ? deadline('doctorAnswer', sentAt)
+            : deadline('question', new Date(askedAt));
       return {
         ...question,
         since: needsReview
           ? reviewOn.toISOString()
           : (closed ?? answer?.reviewedAt ?? sent ?? askedAt),
+        dueAt: dueAt?.toISOString() ?? null,
         doctor:
           nameOf(doctors.get(doctorId?.toString() ?? '')) ??
           answer?.doctor?.name ??
