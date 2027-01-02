@@ -56,7 +56,11 @@ export function writeAccountSheet(account: AccountFile): Promise<Buffer> {
         money(line.baseAmount),
         text(line.rate === null ? '' : `${line.rate / 100}%`),
         money(line.amount),
-        text(statuses[line.status]),
+        text(
+          line.amount === null && line.status === 'due'
+            ? 'مستنية النسبة'
+            : statuses[line.status],
+        ),
       ]),
       [],
       [title('الدفعات والتسويات')],
