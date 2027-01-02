@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AdministrationModule } from './administration/administration.module.js';
 import { AppointmentsModule } from './appointments/appointments.module.js';
+import { ArticlesModule } from './articles/articles.module.js';
 import { AreasModule } from './areas/areas.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
@@ -70,6 +71,7 @@ import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
     MedicineOrdersModule,
     WrittenQuotesModule,
     DoctorQuestionsModule,
+    ArticlesModule,
     RemindersModule,
     StaffHomeModule,
     VisitBoardModule,
