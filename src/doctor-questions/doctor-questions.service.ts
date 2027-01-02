@@ -214,12 +214,13 @@ export class DoctorQuestionsService implements OnModuleInit {
       { runValidators: true },
     );
     if (!closed) return this.refuse(id);
-    await this.tell(closed, 'closed');
+    const isUrgent = closeReason === 'urgent';
+    await this.tell(closed, isUrgent ? 'question_urgent' : 'closed');
   }
 
   private async tell(
     { userId, locale }: DoctorQuestion,
-    message: 'question_answered' | 'closed',
+    message: 'question_answered' | 'question_urgent' | 'closed',
   ): Promise<void> {
     if (!userId) return;
     await this.notifier.tell(
