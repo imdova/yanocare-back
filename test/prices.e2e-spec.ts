@@ -202,7 +202,7 @@ describe('Price lists (e2e)', () => {
       .expect(200);
     expect(one.body).toMatchObject({
       places: 2,
-      prices: { lowest: 20_000, highest: 30_000 },
+      prices: { lowest: 20_000, middle: 25_000, highest: 30_000 },
       offers: [
         { price: 5_000, hidden: 'old' },
         { price: 20_000, hidden: null },
