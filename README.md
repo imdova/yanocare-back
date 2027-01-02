@@ -74,6 +74,7 @@ npm run admin:add -- name@example.com
 | `/clinic/...`                                                               | A clinic answers its appointments and keeps its schedule                                      |
 | `GET /packages`                                                             | Check-up packages with their tests and prices                                                 |
 | `/medicine-orders/...`, `/pharmacy/orders/...`                              | Medicine orders, and the pharmacy that prices and delivers them                               |
+| `/ops/medicine-orders/...`                                                  | Every order by whose turn it is, its history, the choice of pharmacy, and cancelling          |
 | `/quote-requests/...`, `/ops/quote-requests/...`                            | Written quotes for surgery and care at home                                                   |
 | `GET /doctor-answers`, `/doctor-questions`, `/ops/doctor-questions`         | Public answers, a patient's questions, and the team that publishes them                       |
 | `/account/...`                                                              | The people on an account, everything held about it, withdrawing consent and deleting it       |

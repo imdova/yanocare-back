@@ -2,7 +2,12 @@ import { z } from 'zod';
 import { jsonForm } from '../shared/json-form.schema.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
-import { deliveryTimes, substituteChoices } from './medicine-order.schema.js';
+import { closeSchema } from '../shared/close.schema.js';
+import {
+  cancelReasons,
+  deliveryTimes,
+  substituteChoices,
+} from './medicine-order.schema.js';
 
 export const orderReferenceSchema = z.string().regex(/^YM-\d{6}$/);
 const medicine = z.string().trim().min(2).max(120);
@@ -28,6 +33,9 @@ export const createOrderSchema = jsonForm(
   }),
 );
 export type CreateOrder = z.infer<typeof createOrderSchema>;
+
+export const cancelOrderSchema = closeSchema(cancelReasons);
+export type CancelOrder = z.infer<typeof cancelOrderSchema>;
 
 export const assignSchema = z.strictObject({ branchId: objectIdSchema });
 export type Assign = z.infer<typeof assignSchema>;
@@ -76,3 +84,15 @@ export type AnswerReturn = z.infer<typeof answerReturnSchema>;
 export const orderGroups = ['open', 'moving', 'done'] as const;
 export const orderGroupSchema = z.enum(orderGroups).default('open');
 export type OrderGroup = (typeof orderGroups)[number];
+
+/** Whose turn it is. */
+export const orderTurns = [
+  'team',
+  'pharmacy',
+  'patient',
+  'delivery',
+  'returns',
+  'done',
+] as const;
+export const orderTurnSchema = z.enum(orderTurns).default('team');
+export type OrderTurn = (typeof orderTurns)[number];

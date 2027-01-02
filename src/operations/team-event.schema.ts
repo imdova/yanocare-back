@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
+import { closeReasons, type CloseReason } from '../shared/close.schema.js';
 
 export const teamEventKinds = [
   'taken',
@@ -9,14 +10,6 @@ export const teamEventKinds = [
   'closed',
 ] as const;
 export type TeamEventKind = (typeof teamEventKinds)[number];
-
-export const closeReasons = [
-  'patient_cancelled',
-  'duplicate',
-  'unreachable',
-  'other',
-] as const;
-export type CloseReason = (typeof closeReasons)[number];
 
 /** What the team did around a request without moving it. Never shown to places. */
 @Schema({ collection: 'teamEvents' })

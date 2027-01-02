@@ -30,10 +30,6 @@ import {
   maxPrescriptionFiles,
 } from '../lab-scan-requests/prescription-file.js';
 import {
-  toBranchResponse,
-  type BranchResponse,
-} from '../providers/branch.response.js';
-import {
   ProvidersService,
   type BranchOfProvider,
 } from '../providers/providers.service.js';
@@ -48,7 +44,6 @@ import {
   acceptOrderSchema,
   answerReturnSchema,
   askReturnSchema,
-  assignSchema,
   createOrderSchema,
   orderGroupSchema,
   orderReferenceSchema,
@@ -56,7 +51,6 @@ import {
   type AcceptOrder,
   type AnswerReturn,
   type AskReturn,
-  type Assign,
   type CreateOrder,
   type OrderGroup,
   type PriceOrder,
@@ -160,7 +154,7 @@ export class MedicineOrdersController {
   }
 }
 
-/** A pharmacy answers its own orders. Operations can act for any. */
+/** A pharmacy answers its own orders. Operations can act when it answers by phone. */
 @Controller('pharmacy/orders')
 @UseGuards(SessionGuard, RolesGuard)
 @Roles('provider', 'operations', 'admin')
@@ -174,6 +168,7 @@ export class PharmacyOrdersController {
   ) {}
 
   @Get()
+  @Roles('provider')
   @ApiOperation({ summary: 'Orders by what happens next' })
   async list(
     @CurrentUser() user: UserDocument,
@@ -182,22 +177,22 @@ export class PharmacyOrdersController {
     counts: Record<OrderGroup, number>;
     orders: StaffOrderResponse[];
   }> {
-    const { orders, counts } = await this.orders.listForStaff(user, group);
+    const { orders, counts } = await this.orders.listForPharmacy(user, group);
     const [placeOf, names, mobiles, areas] = await Promise.all([
       placesOf(this.providers, orders),
       this.records.namesOf(orders.map(({ patientId }) => patientId)),
       this.users.mobilesOf(orders.map(({ userId }) => userId)),
       this.areas.namesById(),
     ]);
-    const isPharmacy = user.roles.includes('provider');
     return {
       counts,
       orders: orders.map((order) => {
-        const isKnown =
-          !isPharmacy ||
-          ['accepted', 'preparing', 'on_the_way', 'delivered'].includes(
-            order.status,
-          );
+        const isKnown = [
+          'accepted',
+          'preparing',
+          'on_the_way',
+          'delivered',
+        ].includes(order.status);
         const shown = toOrderResponse(order, placeOf(order));
         return {
           ...shown,
@@ -219,15 +214,6 @@ export class PharmacyOrdersController {
     };
   }
 
-  @Get('pharmacies')
-  @Roles('operations', 'admin')
-  @ApiOperation({ summary: 'Pharmacies that can take an order' })
-  async pharmacies(): Promise<BranchResponse[]> {
-    return (await this.providers.listBranches({ verified: true }))
-      .filter(({ provider }) => provider.type === 'pharmacy')
-      .map(toBranchResponse);
-  }
-
   @Get(':reference/files/:id')
   @Header('Cache-Control', 'no-store')
   @Header('Cross-Origin-Resource-Policy', 'same-site')
@@ -240,18 +226,6 @@ export class PharmacyOrdersController {
   ): Promise<StreamableFile> {
     const { content, type } = await this.orders.openFile(user, reference, id);
     return new StreamableFile(content, { type, disposition: 'inline' });
-  }
-
-  @Post(':reference/assign')
-  @Roles('operations', 'admin')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Choose the pharmacy that answers' })
-  assign(
-    @CurrentUser() user: UserDocument,
-    @Param('reference', { schema: orderReferenceSchema }) reference: string,
-    @Body({ schema: assignSchema }) { branchId }: Assign,
-  ): Promise<void> {
-    return this.orders.assign(user, reference, branchId);
   }
 
   @Post(':reference/price')

@@ -1,5 +1,6 @@
 import type { Types } from 'mongoose';
 import type { AuditEntry } from '../audit/audit.service.js';
+import { onePerSitting } from '../audit/one-per-sitting.js';
 import type { Clarification } from '../lab-scan-requests/clarification.schema.js';
 import type { StatusEvent } from '../lab-scan-requests/status-event.schema.js';
 import { readVisitReason } from '../visit-board/visit-reason.js';
@@ -39,8 +40,6 @@ interface History {
   /** Each time someone opened a page of the prescription. */
   views: AuditEntry[];
 }
-
-const sameSitting = 10 * 60_000;
 
 /** Everything that happened to one request, oldest first. */
 export function requestSteps({
@@ -107,16 +106,4 @@ function fromStatus(
       return to === 'accepted' ? step('offer_chosen') : [];
     },
   );
-}
-
-/** Opening three pages, or the same page twice, is one visit to the file. */
-function onePerSitting(views: AuditEntry[]): AuditEntry[] {
-  const last = new Map<string, number>();
-  return [...views]
-    .sort((a, b) => a.at.getTime() - b.at.getTime())
-    .filter(({ actorUserId, at }) => {
-      const before = last.get(actorUserId.toString());
-      last.set(actorUserId.toString(), at.getTime());
-      return before === undefined || at.getTime() - before > sameSitting;
-    });
 }
