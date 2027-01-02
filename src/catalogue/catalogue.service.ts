@@ -25,6 +25,11 @@ export interface CatalogueItemResponse {
   audience: PackageAudience | null;
 }
 
+/** One in a full list, which the website searches by itself while typing. */
+export interface ListedItem extends CatalogueItemResponse {
+  searchTerms: string[];
+}
+
 export interface CatalogueEntry extends CatalogueItemResponse {
   active: boolean;
   searchTerms: string[];
@@ -154,18 +159,21 @@ export class CatalogueService {
   }
 
   /** Single tests or scans. Packages have their own list. */
-  async list(kind: CatalogueKind): Promise<CatalogueItemResponse[]> {
-    return (await this.listOrderable(kind)).filter(
-      ({ includes }) => includes.length === 0,
-    );
+  async list(kind: CatalogueKind): Promise<ListedItem[]> {
+    const items = await this.itemsOf(kind);
+    return items
+      .filter(({ includes }) => includes.length === 0)
+      .map((item) => ({ ...toResponse(item), searchTerms: item.searchTerms }));
   }
 
   /** Everything a place can price: packages too. */
   async listOrderable(kind: CatalogueKind): Promise<CatalogueItemResponse[]> {
+    return (await this.itemsOf(kind)).map(toResponse);
+  }
+
+  private async itemsOf(kind: CatalogueKind): Promise<CatalogueItemDocument[]> {
     const items = await this.items.find({ kind, active: true }).exec();
-    return items
-      .sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'))
-      .map(toResponse);
+    return items.sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'));
   }
 
   async get(slug: string): Promise<CatalogueItemResponse> {

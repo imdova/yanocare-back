@@ -91,10 +91,12 @@ export class PriceListOffersService implements OnModuleInit {
       );
     return {
       expiresAt: new Date(Date.now() + validFor).toISOString(),
-      offers: pickOffers(groups).map((offer) => ({
-        distanceKm: Math.max(...offer.map((place) => place.distanceKm)),
-        visits: offer.map((place) => (place as PricedPlace).visit),
-      })),
+      offers: pickOffers(groups, request.wantedBranchId?.toString()).map(
+        (offer) => ({
+          distanceKm: Math.max(...offer.map((place) => place.distanceKm)),
+          visits: offer.map((place) => (place as PricedPlace).visit),
+        }),
+      ),
     };
   }
 }

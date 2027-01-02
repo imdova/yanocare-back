@@ -226,6 +226,45 @@ describe('Price lists (e2e)', () => {
       .expect(403);
   });
 
+  it('says what a place does and when, but not its prices', async () => {
+    await upload(clinic.lab, 'save', { cbc: 217, tsh: 93 });
+    const { body } = await test
+      .http()
+      .get(`/api/v1/places/${clinic.lab}`)
+      .expect(200);
+    expect(body).toMatchObject({ hours, homeCollectionFee: null });
+    expect(body.items.sort()).toEqual(['cbc', 'tsh']);
+    expect(JSON.stringify(body)).not.toMatch(/21700|9300|price/i);
+  });
+
+  it('gives the price of the place the patient started from', async () => {
+    const other = await clinic.addBranch('lab');
+    await openBranch(other, null);
+    const near = await clinic.addBranch('lab');
+    await openBranch(near, null);
+    await upload(clinic.lab, 'save', { cbc: 100 });
+    await upload(near, 'save', { cbc: 150 });
+    await upload(other, 'save', { cbc: 300 });
+    const ask = async (changes: object) => {
+      const { reference } = await clinic.newRequest({
+        items: [{ slug: 'cbc' }],
+        ...changes,
+      });
+      const { body } = await clinic
+        .call(clinic.staff, 'get', `/ops/requests/${reference}`)
+        .expect(200);
+      return body;
+    };
+    const wanted = await ask({ place: other });
+    expect(wanted.wantedPlace.provider.ar).toBe('مكان تجريبي');
+    const totals = (file: { offers: { offers: { total: number }[] } }) =>
+      file.offers.offers.map(({ total }) => total);
+    expect(totals(wanted)).toContain(30_000);
+    const usual = await ask({});
+    expect(usual.wantedPlace).toBeNull();
+    expect(totals(usual)).not.toContain(30_000);
+  });
+
   it('leaves it to a person when something is missing', async () => {
     await upload(clinic.lab, 'save', { cbc: 200 });
     await upload(clinic.scans, 'save', { 'knee-mri': 1900 });

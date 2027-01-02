@@ -49,6 +49,10 @@ export class LabScanRequest {
   @Prop({ type: Types.ObjectId, required: true, ref: 'Area' })
   areaId: Types.ObjectId;
 
+  /** The branch the patient started from. They get its price too, if it can. */
+  @Prop({ type: Types.ObjectId })
+  wantedBranchId?: Types.ObjectId;
+
   /** YYYY-MM-DD in Cairo. Empty means the earliest day. */
   @Prop({ type: String })
   preferredDate?: string;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { jsonForm } from '../shared/json-form.schema.js';
+import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import { itemKey } from './item-key.js';
 import { bodySides } from './lab-scan-request.schema.js';
@@ -39,6 +40,8 @@ const requestSchema = z
     submissionId: z.uuid(),
     items: requestedItemsSchema,
     area: slugSchema,
+    /** The page of a place where the patient started. */
+    place: objectIdSchema.optional(),
     preferredDate: z.iso
       .date()
       .refine((d) => isBookableDate(d))
