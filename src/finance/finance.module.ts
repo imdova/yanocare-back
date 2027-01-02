@@ -11,7 +11,9 @@ import { CommissionsService } from './commissions.service.js';
 import { Contract, ContractSchema } from './contract.schema.js';
 import { Dispute, DisputeSchema } from './dispute.schema.js';
 import { FinanceController } from './finance.controller.js';
-import { StatementsService } from './statements.service.js';
+import { AccountEntry, AccountEntrySchema } from './account-entry.schema.js';
+import { AccountsService } from './accounts.service.js';
+import { DisputesService } from './disputes.service.js';
 
 @Module({
   imports: [
@@ -20,12 +22,13 @@ import { StatementsService } from './statements.service.js';
     ProvidersModule,
     MongooseModule.forFeature([
       { name: CommissionLine.name, schema: CommissionLineSchema },
+      { name: AccountEntry.name, schema: AccountEntrySchema },
       { name: Contract.name, schema: ContractSchema },
       { name: Dispute.name, schema: DisputeSchema },
     ]),
   ],
   controllers: [FinanceController],
-  providers: [CommissionsService, StatementsService],
+  providers: [CommissionsService, AccountsService, DisputesService],
   exports: [CommissionsService],
 })
 export class FinanceModule {}
