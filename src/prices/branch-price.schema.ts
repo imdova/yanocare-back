@@ -34,6 +34,10 @@ export class BranchPrice {
 
   @Prop({ type: Types.ObjectId, required: true, ref: 'User' })
   savedBy: Types.ObjectId;
+
+  /** Who replaced or removed it. Missing on rows closed before this was kept. */
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  closedBy?: Types.ObjectId;
 }
 
 export type BranchPriceDocument = HydratedDocument<BranchPrice>;
@@ -43,3 +47,4 @@ BranchPriceSchema.index(
   { unique: true, partialFilterExpression: { validTo: null } },
 );
 BranchPriceSchema.index({ slug: 1, validTo: 1, checkedAt: -1 });
+BranchPriceSchema.index({ branchId: 1, validFrom: -1 });

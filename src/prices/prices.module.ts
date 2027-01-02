@@ -9,6 +9,7 @@ import { LabScanRequestsModule } from '../lab-scan-requests/lab-scan-requests.mo
 import { OffersModule } from '../offers/offers.module.js';
 import { ProvidersModule } from '../providers/providers.module.js';
 import { BranchPrice, BranchPriceSchema } from './branch-price.schema.js';
+import { PriceBoardService } from './price-board.service.js';
 import { PriceListOffersService } from './price-list-offers.service.js';
 import {
   ItemPricesController,
@@ -32,7 +33,7 @@ import { PricesService } from './prices.service.js';
     ]),
   ],
   controllers: [ItemPricesController, PackagesController, PricesController],
-  providers: [PricesService, PriceListOffersService],
+  providers: [PricesService, PriceBoardService, PriceListOffersService],
   exports: [PricesService],
 })
 export class PricesModule {}
