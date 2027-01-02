@@ -12,9 +12,11 @@ import {
   StatusEventSchema,
 } from '../lab-scan-requests/status-event.schema.js';
 import { Quote, QuoteSchema } from '../offers/quote.schema.js';
+import { AdvertNumbersService } from './advert-numbers.service.js';
 import { PlaceNumbersService } from './place-numbers.service.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsService } from './reports.service.js';
+import { RequestFactsService } from './request-facts.service.js';
 import { ServiceNumbersService } from './service-numbers.service.js';
 
 @Module({
@@ -29,7 +31,13 @@ import { ServiceNumbersService } from './service-numbers.service.js';
     ]),
   ],
   controllers: [ReportsController],
-  providers: [ReportsService, PlaceNumbersService, ServiceNumbersService],
-  exports: [ReportsService],
+  providers: [
+    ReportsService,
+    RequestFactsService,
+    AdvertNumbersService,
+    PlaceNumbersService,
+    ServiceNumbersService,
+  ],
+  exports: [ReportsService, AdvertNumbersService],
 })
 export class ReportsModule {}

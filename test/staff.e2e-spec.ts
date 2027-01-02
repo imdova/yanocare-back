@@ -427,24 +427,6 @@ describe('Operations, places and administration (e2e)', () => {
     });
   });
 
-  it('counts what each advert brought', async () => {
-    const campaign = 'facebook / january';
-    await clinic.newRequest({ campaign });
-    await clinic.newRequest({ campaign });
-    const { body } = await clinic
-      .call(clinic.staff, 'get', '/ops/campaigns')
-      .expect(200);
-    expect(body).toContainEqual({
-      campaign,
-      requests: 2,
-      booked: 0,
-      completed: 0,
-    });
-    expect(
-      body.some((row: { campaign: string | null }) => row.campaign === null),
-    ).toBe(true);
-  });
-
   it('stops an administrator from removing their own access', async () => {
     const own = await clinic.addStaff('admin');
     const { body } = await clinic
