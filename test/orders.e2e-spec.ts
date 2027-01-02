@@ -78,8 +78,9 @@ describe('Medicines and written quotes (e2e)', () => {
       ).expect(201);
       const path = `/medicine-orders/${body.reference}`;
       const staffPath = `/pharmacy/orders/${body.reference}`;
+      const deskPath = `/ops/medicine-orders/${body.reference}`;
       const get = async () => (await call(cookie, 'get', path)).body;
-      return { cookie, mobile, path, staffPath, get };
+      return { cookie, mobile, path, staffPath, deskPath, get };
     };
     const answer = {
       lines: [
@@ -96,7 +97,7 @@ describe('Medicines and written quotes (e2e)', () => {
     };
     const priced = async (changes: object = {}) => {
       const made = await newOrder(changes);
-      await call(clinic.staff, 'post', `${made.staffPath}/assign`, {
+      await call(clinic.staff, 'post', `${made.deskPath}/assign`, {
         branchId: pharmacyId,
       }).expect(204);
       await call(pharmacist, 'post', `${made.staffPath}/price`, answer).expect(
@@ -124,9 +125,10 @@ describe('Medicines and written quotes (e2e)', () => {
     });
 
     it('tells the pharmacy who the patient is only after the yes', async () => {
-      const { cookie, mobile, path, staffPath, get } = await newOrder();
+      const { cookie, mobile, path, staffPath, deskPath, get } =
+        await newOrder();
       const assign = (branchId: string) =>
-        call(clinic.staff, 'post', `${staffPath}/assign`, { branchId });
+        call(clinic.staff, 'post', `${deskPath}/assign`, { branchId });
       const lab = await assign(clinic.lab);
       expect(lab.body.error.code).toBe('branch_not_found');
       await assign(pharmacyId).expect(204);
@@ -183,8 +185,8 @@ describe('Medicines and written quotes (e2e)', () => {
     });
 
     it('offers no other brand to someone who said never', async () => {
-      const { staffPath } = await newOrder({ substitutes: 'never' });
-      await call(clinic.staff, 'post', `${staffPath}/assign`, {
+      const { staffPath, deskPath } = await newOrder({ substitutes: 'never' });
+      await call(clinic.staff, 'post', `${deskPath}/assign`, {
         branchId: pharmacyId,
       }).expect(204);
       await call(pharmacist, 'post', `${staffPath}/price`, answer).expect(400);
@@ -220,22 +222,139 @@ describe('Medicines and written quotes (e2e)', () => {
       });
     });
 
-    it('erases the address and the photos with the account', async () => {
-      const { cookie, staffPath } = await newOrder();
+    it('shows our team whose turn it is, and everything that happened', async () => {
+      const { mobile, path, staffPath, deskPath } = await priced();
+      const reference = path.split('/').at(-1);
+      const turn = async (name: string) =>
+        (
+          await call(clinic.staff, 'get', `/ops/medicine-orders?turn=${name}`)
+        ).body.orders.find(
+          (o: { reference: string }) => o.reference === reference,
+        );
+      expect(await turn('patient')).toMatchObject({
+        total: 17_500,
+        itemCount: 2,
+        fileCount: 1,
+        hasReturn: false,
+      });
+      const file = async () =>
+        (await call(clinic.staff, 'get', deskPath).expect(200)).body;
+      const first = await file();
+      expect(first).toMatchObject({
+        patient: { name: 'منى سعيد', mobile },
+        pharmacies: [],
+      });
+      await call(
+        clinic.staff,
+        'get',
+        `${staffPath}/files/${first.files[0].id}`,
+      ).expect(200);
+      // Sending a new answer is a step too, even though the status stays.
+      await call(pharmacist, 'post', `${staffPath}/price`, answer).expect(204);
+      const { steps } = await file();
+      expect(
+        steps.map(({ kind, by }: { kind: string; by: string }) => [kind, by]),
+      ).toEqual([
+        ['submitted', 'patient'],
+        ['checking', 'team'],
+        ['priced', 'place'],
+        ['photos_viewed', 'team'],
+        ['priced', 'place'],
+      ]);
+      expect(steps[1].pharmacy.ar).toBe('مكان تجريبي');
+      await call(pharmacist, 'get', deskPath).expect(403);
+      await call(pharmacist, 'get', '/ops/medicine-orders').expect(403);
+    });
+
+    it('puts the pharmacies that can answer first at the top', async () => {
+      const { deskPath } = await newOrder();
+      const { pharmacies } = (await call(clinic.staff, 'get', deskPath)).body;
+      expect(pharmacies).toHaveLength(2);
+      expect(pharmacies[0].isNear).toBe(true);
+      expect(pharmacies[0].waiting).toBeLessThanOrEqual(pharmacies[1].waiting);
+    });
+
+    it('lets our team cancel with a reason, until it is prepared', async () => {
+      const { cookie, mobile, path, staffPath, deskPath, get } = await priced();
+      const cancel = (at: string, body: object) =>
+        call(clinic.staff, 'post', `${at}/cancel`, body);
+      await cancel(deskPath, { reason: 'other' }).expect(400);
+      await call(pharmacist, 'post', `${deskPath}/cancel`, {
+        reason: 'duplicate',
+      }).expect(403);
+      await cancel(deskPath, { reason: 'not_found' }).expect(204);
+      expect((await get()).status).toBe('cancelled');
+      expect(test.sms.last.get(mobile)).toContain(path.slice(-9));
+      const { steps } = (await call(clinic.staff, 'get', deskPath)).body;
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'cancelled',
+        by: 'team',
+        note: 'not_found',
+      });
+      await call(cookie, 'post', `${path}/accept`, { total: 17_500 }).expect(
+        409,
+      );
+      const late = await priced();
+      await call(late.cookie, 'post', `${late.path}/accept`, {
+        total: 17_500,
+      }).expect(204);
+      await call(
+        pharmacist,
+        'post',
+        `${late.staffPath}/steps/preparing`,
+      ).expect(204);
+      await cancel(late.deskPath, { reason: 'duplicate' }).expect(409);
+      expect(staffPath).not.toBe(late.staffPath);
+    });
+
+    it('keeps a return in its own list until someone answers', async () => {
+      const { cookie, path, staffPath, deskPath } = await priced();
+      await call(cookie, 'post', `${path}/accept`, { total: 17_500 });
+      for (const step of ['preparing', 'on_the_way', 'delivered']) {
+        await call(pharmacist, 'post', `${staffPath}/steps/${step}`).expect(
+          204,
+        );
+      }
+      await call(cookie, 'post', `${path}/return`, {
+        items: ['بانادول إكسترا'],
+        reason: 'العلبة مفتوحة',
+      }).expect(204);
+      const isIn = async (turn: string) =>
+        (
+          await call(clinic.staff, 'get', `/ops/medicine-orders?turn=${turn}`)
+        ).body.orders.some((o: { reference: string }) =>
+          path.endsWith(o.reference),
+        );
+      expect([await isIn('returns'), await isIn('done')]).toEqual([
+        true,
+        false,
+      ]);
+      await call(clinic.staff, 'post', `${staffPath}/return`, {
+        answer: 'هنبدلها',
+      }).expect(204);
+      expect([await isIn('returns'), await isIn('done')]).toEqual([
+        false,
+        true,
+      ]);
+      const { steps } = (await call(clinic.staff, 'get', deskPath)).body;
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'return_answered',
+        by: 'team',
+      });
+    });
+
+    it('erases the address, notes and photos with the account', async () => {
+      const { cookie, deskPath } = await newOrder();
       const before = (await readdir(test.filesDir)).length;
       await call(cookie, 'get', '/account/data').expect(200);
       await call(cookie, 'post', '/account/delete').expect(204);
       expect((await readdir(test.filesDir)).length).toBe(before - 1);
-      const done = await call(
-        clinic.staff,
-        'get',
-        '/pharmacy/orders?group=done',
-      );
-      expect(
-        done.body.orders.find((o: { reference: string }) =>
-          staffPath.endsWith(o.reference),
-        ),
-      ).toMatchObject({ status: 'cancelled', address: null, files: [] });
+      const { body } = await call(clinic.staff, 'get', deskPath);
+      expect(body).toMatchObject({
+        status: 'cancelled',
+        address: null,
+        files: [],
+      });
     });
   });
 

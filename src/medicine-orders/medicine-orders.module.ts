@@ -14,6 +14,8 @@ import {
   MedicineOrdersController,
   PharmacyOrdersController,
 } from './medicine-orders.controller.js';
+import { OrderDeskController } from './order-desk.controller.js';
+import { OrderDeskService } from './order-desk.service.js';
 import { MedicineOrdersService } from './medicine-orders.service.js';
 
 @Module({
@@ -31,7 +33,11 @@ import { MedicineOrdersService } from './medicine-orders.service.js';
       { name: MedicineOrder.name, schema: MedicineOrderSchema },
     ]),
   ],
-  controllers: [MedicineOrdersController, PharmacyOrdersController],
-  providers: [MedicineOrdersService],
+  controllers: [
+    MedicineOrdersController,
+    PharmacyOrdersController,
+    OrderDeskController,
+  ],
+  providers: [MedicineOrdersService, OrderDeskService],
 })
 export class MedicineOrdersModule {}

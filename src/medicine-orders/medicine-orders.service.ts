@@ -25,11 +25,13 @@ import {
   MedicineOrder,
   orderTotal,
   type MedicineOrderDocument,
+  type OrderEvent,
   type OrderStatus,
 } from './medicine-order.schema.js';
 import type {
   AcceptOrder,
   AskReturn,
+  CancelOrder,
   CreateOrder,
   OrderGroup,
   PriceOrder,
@@ -52,6 +54,8 @@ const cancellable: OrderStatus[] = [
   'priced',
   'accepted',
 ];
+
+type NewEvent = Omit<OrderEvent, 'actorUserId' | 'at'>;
 
 interface OrderFilter {
   reference: string;
@@ -87,6 +91,7 @@ export class MedicineOrdersService implements OnModuleInit {
           items: order.items,
           prices: order.lines,
           address: order.address ?? null,
+          notes: order.events.flatMap(({ text }) => text ?? []),
           at: order.createdAt,
         })),
       erase: (userId) => this.erase(userId),
@@ -161,7 +166,7 @@ export class MedicineOrdersService implements OnModuleInit {
 
   /** Operations choose who answers. Changing it starts the check again. */
   async assign(
-    actor: UserDocument,
+    actorUserId: Types.ObjectId,
     reference: string,
     branchId: string,
   ): Promise<void> {
@@ -169,10 +174,10 @@ export class MedicineOrdersService implements OnModuleInit {
       await this.providers.requireVerifiedBranch(branchId);
     if (provider.type !== 'pharmacy')
       throw new ApiException('branch_not_found');
-    await this.change({ reference }, actor._id, (order) => {
+    await this.change({ reference }, actorUserId, (order) => {
       requireStatus(order, 'submitted', 'checking');
       order.branchId = branch._id;
-      return 'checking';
+      return { to: 'checking', branchId: branch._id };
     });
     await this.placeNotifier.newRequest(branch._id, '/pharmacy');
   }
@@ -200,7 +205,7 @@ export class MedicineOrdersService implements OnModuleInit {
           deliveryFee,
           note,
         });
-        return 'priced';
+        return { to: 'priced' };
       },
     );
     await this.tell(order, 'order_priced');
@@ -237,6 +242,19 @@ export class MedicineOrdersService implements OnModuleInit {
       if (order.status !== 'cancelled') requireStatus(order, ...cancellable);
       return 'cancelled';
     });
+  }
+
+  /** The patient asked us to, or nobody can prepare it. */
+  async cancelForPatient(
+    actorUserId: Types.ObjectId,
+    reference: string,
+    details: CancelOrder,
+  ): Promise<void> {
+    const order = await this.change({ reference }, actorUserId, (row) => {
+      requireStatus(row, ...cancellable);
+      return { to: 'cancelled', ...details };
+    });
+    await this.tell(order, 'closed');
   }
 
   /** Preparing, then on the way, then delivered. */
@@ -279,22 +297,22 @@ export class MedicineOrdersService implements OnModuleInit {
     await this.change(this.asPharmacy(actor, reference), actor._id, (order) => {
       if (!order.return) throw new ApiException('request_changed');
       order.return.answer = answer;
+      order.return.answeredAt = new Date();
+      order.return.answeredBy = actor._id;
       order.markModified('return');
       return order.status;
     });
   }
 
-  /** Operations see every order, and a pharmacy its own. */
-  async listForStaff(
-    { roles, branchIds }: UserDocument,
+  /** A pharmacy sees its own. */
+  async listForPharmacy(
+    { branchIds }: UserDocument,
     group: OrderGroup,
   ): Promise<{
     orders: MedicineOrderDocument[];
     counts: Record<OrderGroup, number>;
   }> {
-    const scope: QueryFilter<MedicineOrder> = roles.includes('provider')
-      ? { branchId: { $in: branchIds } }
-      : {};
+    const scope: QueryFilter<MedicineOrder> = { branchId: { $in: branchIds } };
     const count = (name: OrderGroup) =>
       this.orders.countDocuments({ ...scope, status: { $in: groups[name] } });
     const [orders, open, moving, done] = await Promise.all([
@@ -341,11 +359,14 @@ export class MedicineOrdersService implements OnModuleInit {
     );
   }
 
-  /** `work` returns the status to move to. Changes never run side by side. */
+  /**
+   * `work` returns the status to move to, or an event that is kept even when
+   * the status stays. Changes never run side by side.
+   */
   private change(
     filter: OrderFilter,
     actorUserId: Types.ObjectId,
-    work: (order: MedicineOrderDocument) => OrderStatus,
+    work: (order: MedicineOrderDocument) => OrderStatus | NewEvent,
   ): Promise<MedicineOrderDocument> {
     return this.connection.transaction(async (session) => {
       const order = await this.orders.findOneAndUpdate(
@@ -354,12 +375,14 @@ export class MedicineOrdersService implements OnModuleInit {
         { session, returnDocument: 'after' },
       );
       if (!order) throw new ApiException('order_not_found');
-      const to = work(order);
-      if (to !== order.status) {
+      const result = work(order);
+      const event = typeof result === 'string' ? { to: result } : result;
+      const { to } = event;
+      if (to !== order.status || event === result) {
         const at = new Date();
         order.status = to;
         order.statusSince = at;
-        order.events.push({ to, actorUserId, at });
+        order.events.push({ ...event, actorUserId, at });
       }
       await order.save({ session });
       if (to === 'delivered') {
@@ -387,7 +410,10 @@ export class MedicineOrdersService implements OnModuleInit {
       await this.uploads.remove(order.files);
       await this.orders.updateOne(
         { _id: order._id },
-        { $unset: { address: 1, note: 1 }, $set: { files: [] } },
+        {
+          $unset: { address: 1, note: 1, 'events.$[].text': 1 },
+          $set: { files: [] },
+        },
       );
     }
   }

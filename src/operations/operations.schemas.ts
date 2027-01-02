@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { objectIdSchema } from '../shared/object-id.schema.js';
-import { closeReasons } from './team-event.schema.js';
+import { closeReasons, closeSchema } from '../shared/close.schema.js';
 import { requestedItemsSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 
 export const queueGroups = [
@@ -40,12 +40,7 @@ export type ChangeDue = z.infer<typeof changeDueSchema>;
 export const addNoteSchema = z.strictObject({ text: text(2, 500) });
 export type AddNote = z.infer<typeof addNoteSchema>;
 
-export const closeRequestSchema = z
-  .strictObject({
-    reason: z.enum(closeReasons),
-    text: text(3, 200).optional(),
-  })
-  .refine(({ reason, text }) => reason !== 'other' || text, { path: ['text'] });
+export const closeRequestSchema = closeSchema(closeReasons);
 export type CloseRequest = z.infer<typeof closeRequestSchema>;
 
 export const setItemsSchema = z.strictObject({

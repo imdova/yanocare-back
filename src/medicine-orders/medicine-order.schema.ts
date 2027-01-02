@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, type HydratedDocument, type Types } from 'mongoose';
+import { closeReasons } from '../shared/close.schema.js';
 import {
   StoredFile,
   StoredFileSchema,
@@ -29,6 +30,10 @@ export type DeliveryTime = (typeof deliveryTimes)[number];
 /** ask - offer me another brand first. never - leave it out instead. */
 export const substituteChoices = ['ask', 'never'] as const;
 export type SubstituteChoice = (typeof substituteChoices)[number];
+
+/** Why our team cancelled it. */
+export const cancelReasons = ['not_found', ...closeReasons] as const;
+export type CancelReason = (typeof cancelReasons)[number];
 
 /** As the patient typed it. */
 @Schema({ _id: false })
@@ -80,6 +85,13 @@ export class OrderReturn {
   /** What the pharmacy said. */
   @Prop({ type: String })
   answer?: string;
+
+  /** Missing on answers from before this was kept. */
+  @Prop({ type: Date })
+  answeredAt?: Date;
+
+  @Prop({ type: SchemaTypes.ObjectId })
+  answeredBy?: Types.ObjectId;
 }
 const OrderReturnSchema = SchemaFactory.createForClass(OrderReturn);
 
@@ -93,6 +105,18 @@ export class OrderEvent {
 
   @Prop({ type: Date, required: true })
   at: Date;
+
+  /** The pharmacy it was sent to. Missing on events from before this was kept. */
+  @Prop({ type: SchemaTypes.ObjectId })
+  branchId?: Types.ObjectId;
+
+  /** Only when our team cancelled it. */
+  @Prop({ type: String, enum: cancelReasons })
+  reason?: CancelReason;
+
+  /** Free text. It can be about the patient, so it goes with the account. */
+  @Prop({ type: String })
+  text?: string;
 }
 const OrderEventSchema = SchemaFactory.createForClass(OrderEvent);
 
