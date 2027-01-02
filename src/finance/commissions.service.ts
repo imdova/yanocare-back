@@ -142,6 +142,14 @@ export class CommissionsService {
     return new Map(lines.map((line) => [line.bookingId.toString(), line]));
   }
 
+  /** What places owe for these visits, without the ones in a dispute. */
+  async earnedOn(bookingIds: Types.ObjectId[]): Promise<number> {
+    const lines = await this.linesOf(bookingIds);
+    return [...lines.values()]
+      .filter(({ status }) => status === 'due')
+      .reduce((sum, { amount }) => sum + (amount ?? 0), 0);
+  }
+
   /** In force at that moment. Before any contract, the first one counts. */
   async rateAt(
     providerId: Types.ObjectId,

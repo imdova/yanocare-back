@@ -2,13 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { AreasService } from '../areas/areas.service.js';
-import { Booking } from '../bookings/booking.schema.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { LabScanRequest } from '../lab-scan-requests/lab-scan-request.schema.js';
-import type { RequestStatus } from '../lab-scan-requests/request-status.js';
 import { StatusEvent } from '../lab-scan-requests/status-event.schema.js';
-import { Quote } from '../offers/quote.schema.js';
-import { groupByRequest } from './group-by-request.js';
 import { isIn, periodOf, type PeriodDays, type Span } from './period.js';
 import {
   PlaceNumbersService,
@@ -19,7 +15,11 @@ import {
   type ServiceNumbers,
 } from './service-numbers.service.js';
 import { countStages, type Stages } from './stages.js';
-import { summarise, type RequestFacts, type Summary } from './summarise.js';
+import {
+  RequestFactsService,
+  type DatedFacts,
+} from './request-facts.service.js';
+import { summarise, type Summary } from './summarise.js';
 
 export interface Report {
   total: Summary;
@@ -41,8 +41,6 @@ export interface Report {
   services: ServiceNumbers[];
 }
 
-type DatedFacts = RequestFacts & { status: RequestStatus };
-
 /** Reads what other areas saved. It changes nothing. */
 @Injectable()
 export class ReportsService {
@@ -51,8 +49,7 @@ export class ReportsService {
     private readonly requests: Model<LabScanRequest>,
     @InjectModel(StatusEvent.name)
     private readonly events: Model<StatusEvent>,
-    @InjectModel(Quote.name) private readonly quotes: Model<Quote>,
-    @InjectModel(Booking.name) private readonly bookings: Model<Booking>,
+    private readonly facts: RequestFactsService,
     private readonly areas: AreasService,
     private readonly places: PlaceNumbersService,
     private readonly services: ServiceNumbersService,
@@ -118,42 +115,7 @@ export class ReportsService {
     return firsts.map(({ at }) => at);
   }
 
-  private async factsIn({ from, until }: Span): Promise<DatedFacts[]> {
-    const requests = await this.requests
-      .find({ createdAt: { $gte: from, $lt: until } })
-      .lean();
-    const about = { requestId: { $in: requests.map(({ _id }) => _id) } };
-    const [events, quotes, bookings] = await Promise.all([
-      this.events.find(about).sort({ at: 1 }).lean(),
-      this.quotes.find(about).lean(),
-      this.bookings.find(about).lean(),
-    ]);
-    const eventsOf = groupByRequest(events);
-    const quotesOf = groupByRequest(quotes);
-    const bookingsOf = groupByRequest(bookings);
-
-    return requests.map((request) => {
-      const id = request._id.toString();
-      const reached = (status: RequestStatus) =>
-        eventsOf.get(id)?.find(({ to }) => to === status);
-      return {
-        area: request.areaId.toString(),
-        status: request.status,
-        sentAt: request.createdAt.getTime(),
-        offeredAt: reached('quoted')?.at.getTime(),
-        isCovered: (quotesOf.get(id) ?? []).some(({ offers }) =>
-          offers.some(({ visits }) =>
-            visits.every(({ lines }) =>
-              lines.every(({ price }) => price !== undefined),
-            ),
-          ),
-        ),
-        isConfirmed: Boolean(reached('confirmed')),
-        isCompleted: Boolean(reached('completed')),
-        priceAnswers: (bookingsOf.get(id) ?? []).flatMap(({ feedback }) =>
-          feedback?.priceMatched === undefined ? [] : [feedback.priceMatched],
-        ),
-      };
-    });
+  private factsIn({ from, until }: Span): Promise<DatedFacts[]> {
+    return this.facts.find({ createdAt: { $gte: from, $lt: until } });
   }
 }

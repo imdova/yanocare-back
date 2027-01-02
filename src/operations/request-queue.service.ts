@@ -18,10 +18,7 @@ import {
   type ItemResponse,
 } from '../lab-scan-requests/lab-scan-request.response.js';
 import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
-import {
-  LabScanRequestsRepository,
-  type CampaignCount,
-} from '../lab-scan-requests/lab-scan-requests.repository.js';
+import { LabScanRequestsRepository } from '../lab-scan-requests/lab-scan-requests.repository.js';
 import type { RequestStatus } from '../lab-scan-requests/request-status.js';
 import {
   toOffersResponse,
@@ -253,10 +250,6 @@ export class RequestQueueService {
   private async teamNames(): Promise<Map<string, string>> {
     const team = await this.users.followers();
     return new Map(team.map(({ id, name }) => [id, name]));
-  }
-
-  campaigns(): Promise<CampaignCount[]> {
-    return this.requests.countByCampaign();
   }
 
   /** Every view is written down before the file is opened. */

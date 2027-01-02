@@ -107,3 +107,4 @@ export const LabScanRequestSchema =
 LabScanRequestSchema.index({ userId: 1, submissionId: 1 }, { unique: true });
 LabScanRequestSchema.index({ userId: 1, createdAt: -1 });
 LabScanRequestSchema.index({ status: 1, statusSince: 1 });
+LabScanRequestSchema.index({ campaign: 1 }, { sparse: true });

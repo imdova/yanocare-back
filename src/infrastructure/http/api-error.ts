@@ -31,6 +31,13 @@ export const apiErrors = {
       en: 'This service does not exist.',
     },
   },
+  campaign_exists: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الرابط ده متسجل لحملة تانية.',
+      en: 'Another campaign already has this link.',
+    },
+  },
   service_already_open: {
     status: HttpStatus.CONFLICT,
     message: {

@@ -163,8 +163,8 @@ export class Clinic {
     return { cookie, mobile, reference: body.reference as string };
   };
 
-  newBooking = async () => {
-    const patient = await this.newRequest();
+  newBooking = async (changes: object = {}) => {
+    const patient = await this.newRequest(changes);
     const path = `/requests/${patient.reference}`;
     const sent = await this.call(
       this.staff,
