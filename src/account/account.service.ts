@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { UsersService } from '../auth/users.service.js';
+import { ownReview } from '../reviews/own-review.js';
 import { toBookingResponse } from '../bookings/booking.response.js';
 import { BookingsRepository } from '../bookings/bookings.repository.js';
 import { BookingsService } from '../bookings/bookings.service.js';
@@ -70,7 +71,7 @@ export class AccountService {
       visits: bookings.map((booking) => ({
         ...toBookingResponse(booking),
         feedback: booking.feedback ?? null,
-        review: booking.review ?? null,
+        review: ownReview(booking.review),
       })),
       consents: consents.map((consent) => ({
         request: references.get(consent.requestId.toString()),

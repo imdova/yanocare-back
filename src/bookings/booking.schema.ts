@@ -18,6 +18,31 @@ export class VisitFeedback {
 }
 export const VisitFeedbackSchema = SchemaFactory.createForClass(VisitFeedback);
 
+/**
+ * solved     - nothing is left to do
+ * call_place - the place has to explain or repair something
+ * no_answer  - the patient did not pick up
+ */
+export const reviewOutcomes = ['solved', 'call_place', 'no_answer'] as const;
+export type ReviewOutcome = (typeof reviewOutcomes)[number];
+
+/** One call about a review. Rows are added, never changed. */
+@Schema({ _id: false })
+export class ReviewFollowUp {
+  @Prop({ type: String, required: true, enum: reviewOutcomes })
+  outcome: ReviewOutcome;
+
+  @Prop({ type: String })
+  note?: string;
+
+  @Prop({ type: Types.ObjectId, required: true })
+  actorUserId: Types.ObjectId;
+
+  @Prop({ type: Date, required: true })
+  at: Date;
+}
+const ReviewFollowUpSchema = SchemaFactory.createForClass(ReviewFollowUp);
+
 /** Only for a completed visit. The price is asked about separately. */
 @Schema({ _id: false })
 export class VisitReview {
@@ -29,6 +54,14 @@ export class VisitReview {
 
   @Prop({ type: Date, required: true })
   at: Date;
+
+  /** For the team. The rating and the comment stay as the patient wrote them. */
+  @Prop({ type: [ReviewFollowUpSchema], default: undefined })
+  followUps?: ReviewFollowUp[];
+
+  /** Set once a call settled it. */
+  @Prop({ type: Date })
+  solvedAt?: Date;
 }
 export const VisitReviewSchema = SchemaFactory.createForClass(VisitReview);
 

@@ -59,6 +59,7 @@ npm run admin:add -- name@example.com
 | `POST /requests/:reference/cancel`                                          | Cancel the request and its open visits                                                        |
 | `POST /bookings/:code/reschedule`, `/feedback`                              | Another day, and what happened at the visit                                                   |
 | `GET /staff/home`, `/tasks`, `POST /staff/search`                           | What waits for each role, today and the last week, and finding work by number or mobile       |
+| `/ops/reviews/...`                                                          | Ratings of completed visits, and the calls about weak ones. Nobody can change a rating        |
 | `/ops/patients/...`                                                         | Finds one patient, and opens their file for 30 minutes after a reason                         |
 | `GET /ops/visits?view=`, `/ops/visits/:code`                                | Every visit to labs, scan centres and doctors, by whose turn it is                            |
 | `/ops/service-interests/...`                                                | Who waits for a closed service, the demand by area, and the calls made                        |

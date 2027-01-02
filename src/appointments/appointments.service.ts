@@ -22,6 +22,7 @@ import {
 } from '../notifications/patient-notifier.js';
 import { PlaceNotifier } from '../notifications/place-notifier.js';
 import { PersonalData } from '../personal-data/personal-data.js';
+import { ownReview } from '../reviews/own-review.js';
 import { cairoDate, isBookableDate } from '../shared/cairo-date.js';
 import {
   canGiveFeedback,
@@ -69,7 +70,7 @@ export class AppointmentsService implements OnModuleInit {
           homeAddress: appointment.homeAddress ?? null,
           reason: appointment.reason ?? null,
           feedback: appointment.feedback ?? null,
-          review: appointment.review ?? null,
+          review: ownReview(appointment.review),
         })),
       erase: (userId) => this.erase(userId),
     });

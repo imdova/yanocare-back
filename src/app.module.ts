@@ -22,6 +22,7 @@ import { PlaceFilesModule } from './place-files/place-files.module.js';
 import { PlacesModule } from './places/places.module.js';
 import { MedicineOrdersModule } from './medicine-orders/medicine-orders.module.js';
 import { PricesModule } from './prices/prices.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 import { RemindersModule } from './reminders/reminders.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { ServiceInterestsModule } from './service-interests/service-interests.module.js';
@@ -51,6 +52,7 @@ import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
     PatientFilesModule,
     PlaceFilesModule,
     ReportsModule,
+    ReviewsModule,
     AccountModule,
     AppointmentsModule,
     MedicineOrdersModule,
