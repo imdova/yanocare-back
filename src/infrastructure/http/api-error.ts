@@ -125,8 +125,8 @@ export const apiErrors = {
   not_allowed: {
     status: HttpStatus.FORBIDDEN,
     message: {
-      ar: 'الصفحة دي لفريق يانو كير بس.',
-      en: 'This is for the Yano Care team only.',
+      ar: 'الصفحة دي مش من صلاحيات حسابك.',
+      en: 'Your account cannot open this page.',
     },
   },
   work_account_needed: {
