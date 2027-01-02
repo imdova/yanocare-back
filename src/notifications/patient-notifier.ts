@@ -40,6 +40,10 @@ const messages = {
     ar: 'يانو كير: دكتور رد على سؤالك.',
     en: 'Yano Care: a doctor answered your question.',
   },
+  question_urgent: {
+    ar: 'يانو كير: فيه رد مهم على سؤالك. اقراه دلوقتي.',
+    en: 'Yano Care: an important reply to your question. Read it now.',
+  },
   reminder: {
     ar: 'يانو كير: فاكرك بميعادك بكرة. الميعاد والتحضير هنا.',
     en: 'Yano Care: a reminder of your visit tomorrow. See the time and how to prepare.',

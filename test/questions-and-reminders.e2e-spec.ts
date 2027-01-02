@@ -162,15 +162,16 @@ describe('Questions to a doctor, and reminders (e2e)', () => {
       '/doctor-questions',
       question({ text: 'سؤال مستعجل محتاج رد دلوقتي حالًا' }),
     ).expect(204);
-    const asked = (await listed('team')).find(
-      ({ needsReview }: { needsReview: boolean }) => !needsReview,
-    );
+    // A patient who waits comes before an old answer.
+    const [asked, old] = await listed('team');
+    expect([asked.needsReview, old.needsReview]).toEqual([false, true]);
     const path = `/ops/doctor-questions/${asked.id}`;
     const close = (reason: string) =>
       call(clinic.staff, 'post', `${path}/close`, { reason });
     await close('because').expect(400);
     await close('urgent').expect(204);
     await close('urgent').expect(409);
+    expect(test.sms.last.get(mobile)).toContain('مهم');
     await call(clinic.staff, 'post', `${path}/answer`, answer).expect(409);
     expect(test.sms.last.get(mobile)).toContain('/account/questions');
     const mine = await call(cookie, 'get', '/doctor-questions').expect(200);

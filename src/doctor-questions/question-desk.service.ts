@@ -81,7 +81,10 @@ export class QuestionDeskService {
     private readonly users: UsersService,
   ) {}
 
-  /** The longest wait first. What is finished shows the newest. */
+  /**
+   * The longest wait first, and patients before answers that only need a
+   * review. What is finished shows the newest.
+   */
   async list(turn: QuestionTurn): Promise<{
     counts: Record<QuestionTurn, number>;
     questions: QuestionRow[];
@@ -96,7 +99,11 @@ export class QuestionDeskService {
       ...questionTurns.map((name) => this.rows.countDocuments(filters[name])),
     ]);
     const questions = await this.toRows(found);
-    questions.sort((a, b) => a.since.localeCompare(b.since));
+    questions.sort(
+      (a, b) =>
+        Number(a.needsReview) - Number(b.needsReview) ||
+        a.since.localeCompare(b.since),
+    );
     return {
       counts: Object.fromEntries(
         questionTurns.map((name, index) => [name, counts[index]]),
@@ -194,19 +201,22 @@ export class QuestionDeskService {
       const { answer, askedAt } = question;
       const sent = sentAt?.toISOString() ?? null;
       const closed = closedAt?.toISOString() ?? null;
+      const reviewOn = answer?.isPublic
+        ? new Date(Date.parse(answer.reviewedAt) + reviewedFor)
+        : null;
+      const needsReview = reviewOn !== null && reviewOn < new Date();
       return {
         ...question,
-        since: closed ?? answer?.reviewedAt ?? sent ?? askedAt,
+        since: needsReview
+          ? reviewOn.toISOString()
+          : (closed ?? answer?.reviewedAt ?? sent ?? askedAt),
         doctor:
           nameOf(doctors.get(doctorId?.toString() ?? '')) ??
           answer?.doctor?.name ??
           null,
         sentAt: sent,
         closedAt: closed,
-        needsReview:
-          answer !== null &&
-          answer.isPublic &&
-          answer.reviewedAt < reviewLimit().toISOString(),
+        needsReview,
       };
     });
   }
