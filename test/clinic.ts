@@ -3,6 +3,7 @@ import { Area } from '../src/areas/area.schema.js';
 import {
   StaffAccountsService,
   type StaffRole,
+  isPlaceRole,
 } from '../src/auth/staff-accounts.service.js';
 import { Branch } from '../src/providers/branch.schema.js';
 import {
@@ -53,7 +54,7 @@ export class Clinic {
   async addStaff(role: StaffRole, branches: string[] = []) {
     const mobile = this.patients.newMobile();
     const email = `staff-${mobile.slice(-8)}@example.com`;
-    const isPlace = role === 'provider';
+    const isPlace = isPlaceRole(role);
     const token = await this.test.app
       .get(StaffAccountsService, { strict: false })
       .save({

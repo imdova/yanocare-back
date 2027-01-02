@@ -19,6 +19,10 @@ const forgottenEvery = 5 * 60 * 1000;
 
 export type StaffRole = Exclude<UserRole, 'patient'>;
 
+/** Roles of people at a lab, scan centre, clinic or pharmacy. */
+export const isPlaceRole = (role: StaffRole) =>
+  role === 'provider' || role === 'place_manager';
+
 export interface StaffDetails {
   email: string;
   role: StaffRole;
@@ -64,7 +68,7 @@ export class StaffAccountsService {
       { email },
       {
         $set: {
-          roles: [role],
+          roles: role === 'place_manager' ? [role, 'provider'] : [role],
           branchIds,
           workScreen,
           active: true,

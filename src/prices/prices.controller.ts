@@ -7,12 +7,10 @@ import {
   Param,
   Post,
   Put,
-  StreamableFile,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
+  type StreamableFile,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiOperation } from '@nestjs/swagger';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -30,10 +28,10 @@ import {
 } from '../providers/branch.response.js';
 import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
-import { sheetType } from '../shared/excel.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import { PriceListOffersService } from './price-list-offers.service.js';
+import { PriceFile, sendPriceFile } from './price-file.js';
 import { visitDetailsSchema, type VisitDetails } from './prices.schemas.js';
 import {
   PricesService,
@@ -41,11 +39,6 @@ import {
   type PriceFileResult,
   type PriceRange,
 } from './prices.service.js';
-
-const PriceFile = () =>
-  UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }),
-  );
 
 export interface PricedBranchResponse extends BranchResponse {
   hours: VisitDetails['hours'] | null;
@@ -152,10 +145,7 @@ export class PricesController {
   async download(
     @Param('branchId', { schema: objectIdSchema }) branchId: string,
   ): Promise<StreamableFile> {
-    return new StreamableFile(await this.prices.sheet(branchId), {
-      type: sheetType,
-      disposition: 'attachment; filename="yano-care-prices.xlsx"',
-    });
+    return sendPriceFile(await this.prices.sheet(branchId));
   }
 
   @Post('price-lists/:branchId/check')
@@ -182,7 +172,7 @@ export class PricesController {
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<PriceFileResult> {
     if (!file) throw new ApiException('price_file_invalid');
-    return this.prices.save(branchId, file.buffer, user._id);
+    return this.prices.saveFile(branchId, file.buffer, user._id);
   }
 
   @Get('requests/:reference/suggested-offers')

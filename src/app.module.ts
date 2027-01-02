@@ -19,6 +19,7 @@ import { OperationsModule } from './operations/operations.module.js';
 import { AccountModule } from './account/account.module.js';
 import { PatientFilesModule } from './patient-files/patient-files.module.js';
 import { PlaceFilesModule } from './place-files/place-files.module.js';
+import { PlaceManagementModule } from './place-management/place-management.module.js';
 import { PlacesModule } from './places/places.module.js';
 import { MedicineOrdersModule } from './medicine-orders/medicine-orders.module.js';
 import { PricesModule } from './prices/prices.module.js';
@@ -51,6 +52,7 @@ import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
     PlacesModule,
     PatientFilesModule,
     PlaceFilesModule,
+    PlaceManagementModule,
     ReportsModule,
     ReviewsModule,
     AccountModule,

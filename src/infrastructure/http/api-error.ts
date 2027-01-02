@@ -290,6 +290,20 @@ export const apiErrors = {
       en: 'It is not the day of this visit yet.',
     },
   },
+  email_taken: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الإيميل ده ليه حساب شغل بالفعل. اكتب إيميل تاني، أو كلّم يانو كير.',
+      en: 'This email already has a work account. Use another one, or contact Yano Care.',
+    },
+  },
+  person_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مش لاقيين الشخص ده في فريق المكان.',
+      en: 'We could not find this person in your team.',
+    },
+  },
   own_access: {
     status: HttpStatus.CONFLICT,
     message: {

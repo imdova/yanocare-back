@@ -20,6 +20,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
+import { UsersService } from '../auth/users.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { maxPrescriptionBytes } from '../lab-scan-requests/prescription-file.js';
 import type { PaperKind } from '../providers/provider.schema.js';
@@ -56,6 +57,7 @@ export class PlaceFilesController {
     private readonly papers: PlacePapersService,
     private readonly providers: ProvidersService,
     private readonly areas: AreasService,
+    private readonly users: UsersService,
     private readonly audit: AuditService,
   ) {}
 
@@ -144,7 +146,16 @@ export class PlaceFilesController {
     @Param('id', { schema: objectIdSchema }) id: string,
     @Body({ schema: branchDetailsSchema }) input: BranchInput,
   ): Promise<void> {
-    await this.providers.addBranch(id, await this.toDetails(input));
+    const { _id: providerId } = await this.providers.require(id);
+    const before = await this.providers.listBranches({ providerId });
+    const added = await this.providers.addBranch(
+      id,
+      await this.toDetails(input),
+    );
+    await this.users.giveManagers(
+      added,
+      before.map(({ branch }) => branch._id),
+    );
     await this.audit.record(admin._id, 'branch_changed', id);
   }
 

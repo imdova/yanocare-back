@@ -79,6 +79,14 @@ export class ClinicService {
     };
   }
 
+  async schedules({ branchIds }: UserDocument): Promise<ScheduleResponse[]> {
+    const [places, areas] = await Promise.all([
+      this.doctors.load({ branchId: { $in: branchIds } }),
+      this.areas.activeById(),
+    ]);
+    return places.map((place) => toScheduleResponse(place, areas));
+  }
+
   /** Appointments already booked stay as they are. */
   async saveSchedule(
     { branchIds, roles }: UserDocument,

@@ -10,6 +10,7 @@ import { SessionsService } from './sessions.service.js';
 import { SignInCode, SignInCodeSchema } from './sign-in-code.schema.js';
 import { SignInCodeService } from './sign-in-code.service.js';
 import { PatientGuard } from './patient.guard.js';
+import { PlacePeopleService } from './place-people.service.js';
 import { StaffAccountsService } from './staff-accounts.service.js';
 import { StaffAuthController } from './staff-auth.controller.js';
 import { StaffDevicesService } from './staff-devices.service.js';
@@ -34,6 +35,7 @@ import { UsersService } from './users.service.js';
     StaffSignInService,
     StaffDevicesService,
     StaffMailer,
+    PlacePeopleService,
     PatientGuard,
     UsersService,
     AuthService,
@@ -44,6 +46,7 @@ import { UsersService } from './users.service.js';
   exports: [
     StaffMailer,
     StaffAccountsService,
+    PlacePeopleService,
     PatientGuard,
     UsersService,
     SessionsService,

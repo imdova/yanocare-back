@@ -85,6 +85,8 @@ export interface PlaceFile extends PlaceRow {
     branchIds: string[];
     /** Has not set a password yet. */
     waiting: boolean;
+    /** Keeps the prices, hours and people, and not only the requests. */
+    manages: boolean;
   }[];
   changes: { action: AuditAction; at: Date; by: string | null }[];
 }
@@ -170,6 +172,7 @@ export class PlaceFilesService {
         mobile: person.workMobile ?? null,
         branchIds: person.branchIds.map(String),
         waiting: !person.passwordHash,
+        manages: person.roles.includes('place_manager'),
       })),
       changes: latest.map(({ action, at, actorUserId }) => ({
         action,

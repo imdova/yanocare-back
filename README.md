@@ -69,6 +69,7 @@ npm run admin:add -- name@example.com
 | `/staff/bookings/...`                                                       | A lab or scan centre answers for its own branches. Operations can answer for any              |
 | `GET /doctors`, `GET /doctors/:slug`, `GET /doctors/practices/:id/slots`    | Doctors with a free time, one doctor, and the free times                                      |
 | `/appointments/...`                                                         | The patient's bookings with doctors                                                           |
+| `/place/...`                                                                | A manager keeps the prices, hours and people of their own branches                            |
 | `/clinic/...`                                                               | A clinic answers its appointments and keeps its schedule                                      |
 | `GET /packages`                                                             | Check-up packages with their tests and prices                                                 |
 | `/medicine-orders/...`, `/pharmacy/orders/...`                              | Medicine orders, and the pharmacy that prices and delivers them                               |

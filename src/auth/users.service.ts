@@ -69,6 +69,18 @@ export class UsersService {
     await this.users.updateOne({ _id: userId }, { name });
   }
 
+  /** A new branch goes to the managers who already have all the others. */
+  async giveManagers(
+    branchId: Types.ObjectId,
+    others: Types.ObjectId[],
+  ): Promise<void> {
+    if (others.length === 0) return;
+    await this.users.updateMany(
+      { roles: 'place_manager', active: true, branchIds: { $all: others } },
+      { $addToSet: { branchIds: branchId } },
+    );
+  }
+
   /** Confirmed numbers of the people who answer for a branch. */
   async mobilesOfBranch(branchId: Types.ObjectId): Promise<string[]> {
     const users = await this.users.find({

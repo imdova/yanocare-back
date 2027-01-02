@@ -22,7 +22,7 @@ import {
   toBranchResponse,
   type BranchResponse,
 } from '../providers/branch.response.js';
-import type { ProviderType } from '../providers/provider.schema.js';
+import { screenOf } from '../providers/place-screens.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import {
   setStaffSchema,
@@ -30,14 +30,6 @@ import {
   type SetStaff,
   type StaffEmail,
 } from './administration.schemas.js';
-
-/** Where each kind of place answers its requests. */
-const placeScreens: Record<ProviderType, string> = {
-  lab: '/lab',
-  scan_centre: '/lab',
-  clinic: '/clinic',
-  pharmacy: '/pharmacy',
-};
 
 export interface StaffResponse {
   name: string | null;
@@ -96,13 +88,18 @@ export class AdministrationController {
     const branches = await this.providers.listBranches({
       _id: { $in: branchIds },
     });
-    if (branches.length !== branchIds.length) {
+    // A manager has one place. The screens speak about it by its name.
+    const places = new Set(branches.map(({ provider }) => provider.id));
+    if (
+      branches.length !== branchIds.length ||
+      (details.role === 'place_manager' && places.size > 1)
+    ) {
       throw new ApiException('branch_not_found');
     }
     const token = await this.accounts.save({
       ...details,
       workScreen: branches[0]
-        ? placeScreens[toBranchResponse(branches[0]).type]
+        ? screenOf(branches[0].provider.type, details.role)
         : '/staff',
       branchIds: branchIds.map((id) => new Types.ObjectId(id)),
     });

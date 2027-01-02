@@ -67,9 +67,13 @@ export class ProvidersService {
     return (await this.providers.create(provider))._id;
   }
 
-  async addBranch(providerId: string, branch: BranchDetails): Promise<void> {
+  async addBranch(
+    providerId: string,
+    branch: BranchDetails,
+  ): Promise<Types.ObjectId> {
     const provider = await this.require(providerId);
-    await this.branches.create({ ...branch, providerId: provider._id });
+    const added = { ...branch, providerId: provider._id };
+    return (await this.branches.create(added))._id;
   }
 
   async changeBranch(id: string, details: BranchDetails): Promise<void> {
