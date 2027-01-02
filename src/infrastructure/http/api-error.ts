@@ -318,6 +318,41 @@ export const apiErrors = {
       en: 'This email already has a work account. Use another one, or contact Yano Care.',
     },
   },
+  name_taken: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الاسم ده موجود عندك بالفعل.',
+      en: 'This name is already on your list.',
+    },
+  },
+  person_is_busy: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'فيه طلب لسه شغال بالاسم ده. تقدر تغيّره أو تشيله لما الطلب يخلص.',
+      en: 'A request with this name is still open. Change or remove it once the request is done.',
+    },
+  },
+  too_many_people: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'وصلت لأقصى عدد أسماء. شيل اسم مش محتاجه الأول.',
+      en: 'Your list is full. Remove a name you no longer need first.',
+    },
+  },
+  consent_not_found: {
+    status: HttpStatus.NOT_FOUND,
+    message: {
+      ar: 'مش لاقيين الموافقة دي.',
+      en: 'We could not find this consent.',
+    },
+  },
+  order_is_coming: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الصيدلية بتجهز الطلب أو بعتته خلاص، ومحتاجة العنوان. اسحب الموافقة بعد ما يوصلك.',
+      en: 'The pharmacy is preparing or sending this order, and needs the address. Take your consent back after it arrives.',
+    },
+  },
   person_not_found: {
     status: HttpStatus.NOT_FOUND,
     message: {

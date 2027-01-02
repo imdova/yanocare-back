@@ -109,7 +109,7 @@ export class PatientFilesService {
     if (!user) throw new ApiException('not_found');
     const [names, people, items, consents, reviews] = await Promise.all([
       this.finder.namesOf([id]),
-      this.records.people(id),
+      this.records.everyone(id),
       this.itemsOf(id),
       this.records.allConsents(id),
       this.reviewsOf(id),

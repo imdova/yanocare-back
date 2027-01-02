@@ -73,6 +73,22 @@ export class AppointmentsService implements OnModuleInit {
           review: ownReview(appointment.review),
         })),
       erase: (userId) => this.erase(userId),
+      sent: {
+        list: async (userId) =>
+          (await this.list(userId)).map((row) => ({
+            id: row._id.toString(),
+            kind: 'doctor',
+            reference: row.code,
+            patientId: row.patientId.toString(),
+            isOpen: isOpen(row),
+          })),
+        withdraw: async (userId, id) => {
+          const row = await this.appointments.findOne({ userId, _id: id });
+          if (!row) throw new ApiException('appointment_not_found');
+          await this.cancelIfOpen(userId, row);
+          await this.appointments.eraseWords({ userId, _id: id });
+        },
+      },
     });
   }
 
@@ -335,11 +351,19 @@ export class AppointmentsService implements OnModuleInit {
   }
 
   private async erase(userId: Types.ObjectId): Promise<void> {
-    for (const { code, status } of await this.list(userId)) {
-      if (status === 'awaiting' || status === 'confirmed') {
-        await this.cancel({ userId, code });
-      }
+    for (const row of await this.list(userId)) {
+      await this.cancelIfOpen(userId, row);
     }
-    await this.appointments.eraseWords(userId);
+    await this.appointments.eraseWords({ userId });
+  }
+
+  private async cancelIfOpen(
+    userId: Types.ObjectId,
+    row: AppointmentDocument,
+  ): Promise<void> {
+    if (isOpen(row)) await this.cancel({ userId, code: row.code });
   }
 }
+
+const isOpen = ({ status }: AppointmentDocument) =>
+  status === 'awaiting' || status === 'confirmed';

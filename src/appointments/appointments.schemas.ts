@@ -4,6 +4,7 @@ import { specialtySlugs, visitTypes } from '../doctors/specialties.js';
 import { isBookableDate } from '../shared/cairo-date.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
+import { patientSchema } from '../shared/patient.schema.js';
 
 export const appointmentCodeSchema = z.string().regex(/^\d{6}-D$/);
 
@@ -44,10 +45,7 @@ export const createAppointmentSchema = z
     area: slugSchema.optional(),
     homeAddress: z.string().trim().min(10).max(300).optional(),
     reason: z.string().trim().max(300).optional(),
-    patient: z.strictObject({
-      relation: z.enum(['self', 'family']),
-      name: z.string().trim().min(2).max(80),
-    }),
+    patient: patientSchema,
     locale: z.enum(['ar', 'en']).default('ar'),
     healthConsent: z.literal(true),
     termsConsent: z.literal(true),

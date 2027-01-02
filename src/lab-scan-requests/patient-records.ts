@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model, Types } from 'mongoose';
+import { isDuplicateKey } from '../infrastructure/database/is-duplicate-key.js';
+import { ApiException } from '../infrastructure/http/api-error.js';
 import { PrivateFiles } from '../infrastructure/files/private-files.js';
 import { Attachment } from './attachment.schema.js';
 import { Consent } from './consent.schema.js';
@@ -25,7 +27,8 @@ export class PatientRecords {
     private readonly files: PrivateFiles,
   ) {}
 
-  people(userId: Types.ObjectId): Promise<Patient[]> {
+  /** Hidden ones too, for a copy of everything that we hold. */
+  everyone(userId: Types.ObjectId): Promise<PatientDocument[]> {
     return this.patients
       .find({ ownerUserId: userId, name: { $not: /^—/ } })
       .sort({ relation: -1, name: 1 })
@@ -40,20 +43,43 @@ export class PatientRecords {
     return this.consents.find({ userId }).sort({ givenAt: -1 }).exec();
   }
 
-  /** The person a visit is for. The same name is kept once. */
+  /** The person a visit is for. The same name is kept once, and comes back. */
   savePerson(
     userId: Types.ObjectId,
     person: Pick<Patient, 'name' | 'relation'>,
-    session: ClientSession,
+    session?: ClientSession,
   ): Promise<PatientDocument> {
     return this.patients
       .findOneAndUpdate(
         { ownerUserId: userId, ...person },
-        { $setOnInsert: { ownerUserId: userId, ...person } },
+        {
+          $setOnInsert: { ownerUserId: userId, ...person },
+          $unset: { hiddenAt: 1 },
+        },
         { upsert: true, returnDocument: 'after', session },
       )
       .orFail()
       .exec();
+  }
+
+  async rename(
+    userId: Types.ObjectId,
+    id: string,
+    name: string,
+  ): Promise<void> {
+    try {
+      await this.patients.updateOne({ _id: id, ownerUserId: userId }, { name });
+    } catch (error) {
+      if (isDuplicateKey(error)) throw new ApiException('name_taken');
+      throw error;
+    }
+  }
+
+  async hide(userId: Types.ObjectId, id: string): Promise<void> {
+    await this.patients.updateOne(
+      { _id: id, ownerUserId: userId },
+      { hiddenAt: new Date() },
+    );
   }
 
   async namesOf(ids: Types.ObjectId[]): Promise<Map<string, string>> {
@@ -88,11 +114,11 @@ export class PatientRecords {
   }
 
   /** Recorded beside the consent it takes back. Nothing is overwritten. */
-  async recordWithdrawal(request: LabScanRequestDocument): Promise<void> {
+  async recordWithdrawal(
+    about: Pick<Consent, 'userId' | 'patientId' | 'requestId'>,
+  ): Promise<void> {
     await this.consents.create({
-      userId: request.userId,
-      patientId: request.patientId,
-      requestId: request._id,
+      ...about,
       purpose: 'health_data',
       textVersion: 'withdrawal',
       givenAt: new Date(),

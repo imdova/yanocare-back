@@ -7,6 +7,8 @@ import { LabScanRequestsModule } from '../lab-scan-requests/lab-scan-requests.mo
 import { PersonalDataModule } from '../personal-data/personal-data.module.js';
 import { ServiceInterestsModule } from '../service-interests/service-interests.module.js';
 import { AccountController } from './account.controller.js';
+import { PeopleService } from './people.service.js';
+import { SentService } from './sent.service.js';
 import { AccountService } from './account.service.js';
 
 @Module({
@@ -20,6 +22,6 @@ import { AccountService } from './account.service.js';
     ServiceInterestsModule,
   ],
   controllers: [AccountController],
-  providers: [AccountService],
+  providers: [AccountService, PeopleService, SentService],
 })
 export class AccountModule {}

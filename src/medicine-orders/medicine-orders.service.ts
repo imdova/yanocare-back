@@ -95,6 +95,25 @@ export class MedicineOrdersService implements OnModuleInit {
           at: order.createdAt,
         })),
       erase: (userId) => this.erase(userId),
+      sent: {
+        list: async (userId) =>
+          (await this.orders.find({ userId })).map((order) => ({
+            id: order._id.toString(),
+            kind: 'medicines',
+            reference: order.reference,
+            patientId: order.patientId.toString(),
+            isOpen: isOpen(order),
+          })),
+        withdraw: async (userId, id) => {
+          const order = await this.orders.findOne({ userId, _id: id });
+          if (!order) throw new ApiException('order_not_found');
+          // The pharmacy needs the address until it arrives.
+          if (isOpen(order) && !cancellable.includes(order.status)) {
+            throw new ApiException('order_is_coming');
+          }
+          await this.eraseOne(order);
+        },
+      },
     });
   }
 
@@ -404,20 +423,27 @@ export class MedicineOrdersService implements OnModuleInit {
 
   private async erase(userId: Types.ObjectId): Promise<void> {
     for (const order of await this.orders.find({ userId })) {
-      if (cancellable.includes(order.status)) {
-        await this.cancel(userId, order.reference);
-      }
-      await this.uploads.remove(order.files);
-      await this.orders.updateOne(
-        { _id: order._id },
-        {
-          $unset: { address: 1, note: 1, 'events.$[].text': 1 },
-          $set: { files: [] },
-        },
-      );
+      await this.eraseOne(order);
     }
   }
+
+  private async eraseOne(order: MedicineOrderDocument): Promise<void> {
+    if (cancellable.includes(order.status)) {
+      await this.cancel(order.userId, order.reference);
+    }
+    await this.uploads.remove(order.files);
+    await this.orders.updateOne(
+      { _id: order._id },
+      {
+        $unset: { address: 1, note: 1, 'events.$[].text': 1 },
+        $set: { files: [] },
+      },
+    );
+  }
 }
+
+const isOpen = ({ status }: MedicineOrderDocument) =>
+  status !== 'delivered' && status !== 'cancelled';
 
 function requireStatus(
   { status }: MedicineOrderDocument,

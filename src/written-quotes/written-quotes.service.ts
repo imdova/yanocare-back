@@ -81,6 +81,21 @@ export class WrittenQuotesService implements OnModuleInit {
           at: request.createdAt,
         })),
       erase: (userId) => this.erase(userId),
+      sent: {
+        list: async (userId) =>
+          (await this.requests.find({ userId })).map((request) => ({
+            id: request._id.toString(),
+            kind: 'quotes',
+            reference: request.reference,
+            patientId: request.patientId.toString(),
+            isOpen: !['closed', 'cancelled'].includes(request.status),
+          })),
+        withdraw: async (userId, id) => {
+          const request = await this.requests.findOne({ userId, _id: id });
+          if (!request) throw new ApiException('order_not_found');
+          await this.eraseOne(request);
+        },
+      },
     });
   }
 
@@ -327,17 +342,21 @@ export class WrittenQuotesService implements OnModuleInit {
 
   private async erase(userId: Types.ObjectId): Promise<void> {
     for (const request of await this.requests.find({ userId })) {
-      if (request.status !== 'closed') {
-        await this.cancel(userId, request.reference);
-      }
-      await this.uploads.remove(request.files);
-      await this.requests.updateOne(
-        { _id: request._id },
-        {
-          $unset: { details: 1, 'events.$[].text': 1 },
-          $set: { files: [], need: '' },
-        },
-      );
+      await this.eraseOne(request);
     }
+  }
+
+  private async eraseOne(request: QuoteRequestDocument): Promise<void> {
+    if (request.status !== 'closed') {
+      await this.cancel(request.userId, request.reference);
+    }
+    await this.uploads.remove(request.files);
+    await this.requests.updateOne(
+      { _id: request._id },
+      {
+        $unset: { details: 1, 'events.$[].text': 1 },
+        $set: { files: [], need: '' },
+      },
+    );
   }
 }

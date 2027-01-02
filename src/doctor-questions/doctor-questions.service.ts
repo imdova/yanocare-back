@@ -75,6 +75,21 @@ export class DoctorQuestionsService implements OnModuleInit {
       name: 'doctorQuestions',
       export: (userId) => this.listForPatient(userId),
       erase: (userId) => this.erase(userId),
+      sent: {
+        list: async (userId) =>
+          (await this.questions.find({ userId })).map((question) => ({
+            id: question._id.toString(),
+            kind: 'question',
+            reference: null,
+            patientId: null,
+            isOpen: !question.answerId && !question.closedAt,
+          })),
+        withdraw: async (userId, id) => {
+          const question = await this.questions.findOne({ userId, _id: id });
+          if (!question) throw new ApiException('not_found');
+          await this.eraseOne(question);
+        },
+      },
     });
   }
 
@@ -254,22 +269,27 @@ export class DoctorQuestionsService implements OnModuleInit {
    */
   private async erase(userId: Types.ObjectId): Promise<void> {
     for (const question of await this.questions.find({ userId })) {
-      const shared = await this.answers.findOne({
-        _id: question.answerId,
-        isPublic: true,
-      });
-      if (shared) {
-        question.set({
-          userId: undefined,
-          submissionId: randomUUID(),
-          text: shared.question,
-        });
-        await question.save();
-        continue;
-      }
-      await this.answers.deleteOne({ _id: question.answerId });
-      await question.deleteOne();
+      await this.eraseOne(question);
     }
+  }
+
+  /** An answer that helps others stays, without who asked. */
+  private async eraseOne(question: DoctorQuestionDocument): Promise<void> {
+    const shared = await this.answers.findOne({
+      _id: question.answerId,
+      isPublic: true,
+    });
+    if (shared) {
+      question.set({
+        userId: undefined,
+        submissionId: randomUUID(),
+        text: shared.question,
+      });
+      await question.save();
+      return;
+    }
+    await this.answers.deleteOne({ _id: question.answerId });
+    await question.deleteOne();
   }
 
   async toQuestions(
