@@ -12,3 +12,11 @@ export const requestStatuses = [
   'cancelled',
 ] as const;
 export type RequestStatus = (typeof requestStatuses)[number];
+
+/** Nothing happens with these any more. */
+export const closedStatuses: RequestStatus[] = [
+  'completed',
+  'no_show',
+  'expired',
+  'cancelled',
+];

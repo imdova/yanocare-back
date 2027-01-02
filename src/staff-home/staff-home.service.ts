@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection } from 'mongoose';
 import { Area } from '../areas/area.schema.js';
-import type { StaffRole } from '../auth/staff-accounts.service.js';
+import type { StaffRole } from '../auth/staff-roles.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { LabScanRequest } from '../lab-scan-requests/lab-scan-request.schema.js';
 import { ReportsService } from '../reports/reports.service.js';

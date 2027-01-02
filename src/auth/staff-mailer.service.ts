@@ -30,6 +30,12 @@ const invites = {
   },
 };
 
+export interface InviteLinkResponse {
+  /** Private, and given once. For sending by hand when the email fails. */
+  link: string;
+  emailed: boolean;
+}
+
 /** Emails about work accounts. */
 @Injectable()
 export class StaffMailer {
@@ -48,6 +54,18 @@ export class StaffMailer {
   linkOf(token: string): string {
     const site = this.config.get('SITE_URL', { infer: true });
     return new URL(`/activate#${token}`, site).href;
+  }
+
+  /** Emails the link, and gives it to the administrator who asked too. */
+  async deliver(
+    email: string,
+    token: string,
+    kind: 'new' | 'reset' = 'new',
+  ): Promise<InviteLinkResponse> {
+    return {
+      link: this.linkOf(token),
+      emailed: await this.sendLink(email, token, kind),
+    };
   }
 
   /** False when it could not be sent, so the link can be given by hand. */

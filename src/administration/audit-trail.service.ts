@@ -175,6 +175,12 @@ function describe(
       const where = names.get(area);
       return { about: where ? join(name, where) : name, to: state };
     }
+    case 'staff_added':
+    case 'staff_reopened':
+    case 'role_changed': {
+      const [email, role] = entity.split(' ');
+      return { about: same(email), to: role };
+    }
     case 'area_changed': {
       const [area, state] = entity.split(' ');
       return { about: names.get(area) ?? same(area), to: state };

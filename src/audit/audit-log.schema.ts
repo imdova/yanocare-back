@@ -3,7 +3,14 @@ import { Types } from 'mongoose';
 
 export const auditActions = [
   'prescription_viewed',
+  /** Someone at a place. */
   'staff_changed',
+  'staff_added',
+  'staff_renamed',
+  'role_changed',
+  'staff_signed_out',
+  'staff_closed',
+  'staff_reopened',
   'password_reset',
   'place_changed',
   'branch_changed',
@@ -39,7 +46,16 @@ export const auditGroups = {
     'patient_file_opened',
     'account_deleted',
   ],
-  access: ['staff_changed', 'password_reset'],
+  access: [
+    'staff_changed',
+    'password_reset',
+    'staff_added',
+    'staff_renamed',
+    'role_changed',
+    'staff_signed_out',
+    'staff_closed',
+    'staff_reopened',
+  ],
   places: [
     'place_changed',
     'branch_changed',

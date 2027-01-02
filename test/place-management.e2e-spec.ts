@@ -55,7 +55,12 @@ describe('Managers of places (e2e)', () => {
       await clinic.call(cookie, 'get', '/place/people').expect(403);
       await clinic.call(cookie, 'get', pricesOf(clinic.lab)).expect(403);
     }
-    for (const path of ['/ops/price-lists', '/admin/places', '/admin/staff']) {
+    for (const path of [
+      '/ops/price-lists',
+      '/admin/places',
+      '/admin/staff',
+      '/admin/team',
+    ]) {
       await clinic.call(manager.cookie, 'get', path).expect(403);
     }
   });
@@ -221,7 +226,7 @@ describe('Managers of places (e2e)', () => {
 
       // Nor does a closed account of the team come back under a place.
       await clinic
-        .call(admin, 'post', '/admin/staff/remove', { email: team.email })
+        .call(admin, 'post', `/admin/team/${team.id}/close`)
         .expect(204);
       await add(team.email).expect(409);
     });

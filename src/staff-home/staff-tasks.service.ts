@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import type { Connection, Model, QueryFilter } from 'mongoose';
 import { Appointment } from '../appointments/appointment.schema.js';
-import type { StaffRole } from '../auth/staff-accounts.service.js';
+import type { StaffRole } from '../auth/staff-roles.js';
 import { Booking } from '../bookings/booking.schema.js';
 import { Doctor } from '../doctors/doctor.schema.js';
 import { DoctorQuestion } from '../doctor-questions/doctor-question.schema.js';
