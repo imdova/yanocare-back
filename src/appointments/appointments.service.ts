@@ -10,11 +10,9 @@ import {
 } from '../doctors/doctors.service.js';
 import { isFree } from '../doctors/free-slots.js';
 import { servicesOf } from '../doctors/specialties.js';
+import { healthConsentFor } from '../lab-scan-requests/health-consent.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
-import {
-  healthConsentVersions,
-  termsVersion,
-} from '../lab-scan-requests/lab-scan-requests.schemas.js';
+import { termsVersion } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
 import {
   PatientNotifier,
@@ -153,7 +151,7 @@ export class AppointmentsService implements OnModuleInit {
           [
             {
               purpose: 'health_data',
-              textVersion: healthConsentVersions[patient.relation],
+              textVersion: healthConsentFor(patient),
             },
             { purpose: 'terms', textVersion: termsVersion },
           ],

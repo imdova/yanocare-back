@@ -60,9 +60,10 @@ export class ClinicService {
       count('upcoming'),
       this.areas.activeById(),
     ]);
-    const [names, mobiles] = await Promise.all([
+    const [names, mobiles, minors] = await Promise.all([
       this.records.namesOf(rows.map(({ patientId }) => patientId)),
       this.users.mobilesOf(rows.map(({ userId }) => userId)),
+      this.records.forMinors(rows.map(({ _id }) => _id)),
     ]);
     const placeOf = new Map(
       places.map((place) => [place.practice._id.toString(), place]),
@@ -74,6 +75,7 @@ export class ClinicService {
         toClinicResponse(row, placeOf.get(row.practiceId.toString()), {
           name: names.get(row.patientId.toString()) ?? '',
           mobile: mobiles.get(row.userId.toString()) ?? '',
+          isMinor: minors.has(row._id.toString()),
         }),
       ),
     };

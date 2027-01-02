@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import type { Appointment } from '../appointments/appointment.schema.js';
 import type { BookingStatus } from '../bookings/booking-status.js';
 import type { Booking } from '../bookings/booking.schema.js';
@@ -8,7 +9,11 @@ import type { Provider } from '../providers/provider.schema.js';
 import type { Deadline } from '../team-rules/team-rules.service.js';
 import { visitTotal } from '../visits/visit-total.js';
 
-export type WithDates<T> = T & { createdAt: Date; updatedAt: Date };
+export type WithDates<T> = T & {
+  _id: Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+};
 
 /** One visit as the team sees it, whether to a lab, a scan centre or a doctor. */
 export interface BoardVisit {

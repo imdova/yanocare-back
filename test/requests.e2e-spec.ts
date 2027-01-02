@@ -222,6 +222,11 @@ describe('Sign-in, search and requests (e2e)', () => {
         { homeCollection: true },
         'validation_failed',
       ],
+      [
+        'a relative without an age',
+        { patient: { relation: 'family', name: 'كريم' } },
+        'validation_failed',
+      ],
       ['a past day', { preferredDate: '2020-01-01' }, 'validation_failed'],
     ])('refuses %s', async (_, changes, code) => {
       const { body } = await patients.submit(

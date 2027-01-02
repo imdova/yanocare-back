@@ -90,7 +90,7 @@ export interface QueueResponse {
 export interface RequestFileResponse extends QueueRow {
   createdAt: string;
   /** `id` opens the patient's file, which asks for a reason. */
-  patient: { id: string; name: string; mobile: string };
+  patient: { id: string; name: string; mobile: string; isMinor: boolean };
   /** The place the patient started from, if it is still there. */
   wantedPlace: { provider: LocalizedText; branch: LocalizedText } | null;
   preferredDate: string | null;
@@ -193,12 +193,14 @@ export class RequestQueueService {
       this.bookings.withNewTime([request._id]),
       this.rules.deadlines(),
     ]);
-    const name = contacts.get(request._id.toString())?.name ?? '';
+    const contact = contacts.get(request._id.toString());
+    const name = contact?.name ?? '';
+    const isMinor = contact?.isMinor ?? false;
     const homeAddress = request.homeAddress ?? null;
     return {
       ...toRow(request, { areas, team, me, patientDecides, deadline }),
       createdAt: request.createdAt.toISOString(),
-      patient: { id: request.userId.toString(), name, mobile },
+      patient: { id: request.userId.toString(), name, mobile, isMinor },
       wantedPlace: await this.placeOf(request.wantedBranchId),
       preferredDate: request.preferredDate ?? null,
       homeCollection: request.homeCollection,
@@ -216,7 +218,7 @@ export class RequestQueueService {
       offers:
         quote && request.status === 'quoted' ? toOffersResponse(quote) : null,
       bookings: bookings.map((booking) =>
-        toStaffBookingResponse(booking, { name, mobile, homeAddress }),
+        toStaffBookingResponse(booking, { name, mobile, homeAddress, isMinor }),
       ),
       ...(await this.history(request, attachments)),
     };

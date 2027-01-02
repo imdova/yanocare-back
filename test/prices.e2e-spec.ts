@@ -46,6 +46,7 @@ describe('Price lists (e2e)', () => {
       .call(clinic.staff, 'put', `/ops/price-lists/${branchId}/visits`, {
         hours,
         homeCollectionFee,
+        insurers: [],
       })
       .expect(204);
   const todaysPrices = (branchId: string) =>

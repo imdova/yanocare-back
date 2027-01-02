@@ -4,6 +4,7 @@ import type { ClientSession, Model, Types } from 'mongoose';
 import { isDuplicateKey } from '../infrastructure/database/is-duplicate-key.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { PrivateFiles } from '../infrastructure/files/private-files.js';
+import { guardianPrefix } from './health-consent.js';
 import { Attachment } from './attachment.schema.js';
 import { Consent } from './consent.schema.js';
 import {
@@ -46,9 +47,10 @@ export class PatientRecords {
   /** The person a visit is for. The same name is kept once, and comes back. */
   savePerson(
     userId: Types.ObjectId,
-    person: Pick<Patient, 'name' | 'relation'>,
+    { name, relation }: Pick<Patient, 'name' | 'relation'>,
     session?: ClientSession,
   ): Promise<PatientDocument> {
+    const person = { name, relation };
     return this.patients
       .findOneAndUpdate(
         { ownerUserId: userId, ...person },
@@ -85,6 +87,19 @@ export class PatientRecords {
   async namesOf(ids: Types.ObjectId[]): Promise<Map<string, string>> {
     const people = await this.patients.find({ _id: { $in: ids } });
     return new Map(people.map((p) => [p._id.toString(), p.name]));
+  }
+
+  /** Of these requests, appointments or orders, the ones for someone under 18. */
+  async forMinors(sentIds: Types.ObjectId[]): Promise<Set<string>> {
+    const rows = await this.consents
+      .find({
+        requestId: { $in: sentIds },
+        // Every version of the sentence, old ones too.
+        textVersion: { $regex: `^${guardianPrefix}` },
+      })
+      .select('requestId')
+      .lean();
+    return new Set(rows.map(({ requestId }) => requestId.toString()));
   }
 
   /** For a form that can be sent twice without a transaction. */

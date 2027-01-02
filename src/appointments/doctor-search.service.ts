@@ -19,6 +19,7 @@ import {
   specialtySlugs,
   type VisitType,
 } from '../doctors/specialties.js';
+import { isSameInsurer } from '../insurers/insurer-names.js';
 import { normalizeSearchText } from '../catalogue/search-text.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import { cairoDate } from '../shared/cairo-date.js';
@@ -216,7 +217,8 @@ function matches(
   return (
     isInArea &&
     (!maxFee || practice.fees[type]! <= maxFee) &&
-    (!insurer || practice.insurers.includes(insurer)) &&
+    (!insurer ||
+      practice.insurers.some((name) => isSameInsurer(name, insurer))) &&
     words.every((word) => names.some((name) => name.includes(word)))
   );
 }

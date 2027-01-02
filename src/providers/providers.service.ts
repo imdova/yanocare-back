@@ -85,11 +85,15 @@ export class ProvidersService {
 
   async setVisitDetails(
     id: string,
-    { hours, homeCollectionFee }: Pick<Branch, 'hours' | 'homeCollectionFee'>,
+    {
+      hours,
+      homeCollectionFee,
+      insurers,
+    }: Pick<Branch, 'hours' | 'homeCollectionFee' | 'insurers'>,
   ): Promise<void> {
     const branch = await this.branches.findById(id);
     if (!branch) throw new ApiException('branch_not_found');
-    branch.set({ hours, homeCollectionFee });
+    branch.set({ hours, homeCollectionFee, insurers });
     await branch.save();
   }
 

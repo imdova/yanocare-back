@@ -43,6 +43,7 @@ npm run admin:add -- name@example.com
 | `GET /catalogue/items?kind=`                                                            | Every test or every scan                                                                               |
 | `GET /catalogue/items/:slug`                                                            | One test or scan                                                                                       |
 | `GET /places`, `GET /places/:id`                                                        | Places with a checked licence, without their phone                                                     |
+| `GET /insurers`                                                                         | Insurance companies some doctor or place accepts, each once                                            |
 | `POST /enquiries`                                                                       | A message, or a place that wants to join. Staff answer at `/ops/enquiries`                             |
 | `POST /auth/code`, `POST /auth/verify`                                                  | Sign in with a code sent to the mobile                                                                 |
 | `POST /auth/staff/sign-in`                                                              | The team and places sign in with an email and a password, and an emailed code on a new device          |

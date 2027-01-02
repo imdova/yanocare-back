@@ -8,11 +8,6 @@ import { isBookableDate } from '../shared/cairo-date.js';
 import { clarificationAnswers } from './clarification.schema.js';
 import { patientSchema } from '../shared/patient.schema.js';
 
-/** Change these together with the sentences shown on the website. */
-export const healthConsentVersions = {
-  self: 'health-2027-01',
-  family: 'health-family-2027-01',
-};
 export const termsVersion = 'terms-2027-01';
 
 const itemSchema = z.strictObject({

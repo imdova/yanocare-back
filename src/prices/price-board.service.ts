@@ -38,6 +38,7 @@ export interface PricedBranch {
   contact: { name: string; job: string; mobile: string } | null;
   hours: VisitDetails['hours'] | null;
   homeCollectionFee: number | null;
+  insurers: string[];
   /** Everything a place of this type could offer. */
   itemCount: number;
   prices: PriceSummary | null;
@@ -123,6 +124,7 @@ export class PriceBoardService {
             : null,
           hours: branch.hours ?? null,
           homeCollectionFee: branch.homeCollectionFee ?? null,
+          insurers: branch.insurers,
           itemCount: items.filter((item) => item.kind === kind).length,
           prices: summaries.get(branch._id.toString()) ?? null,
         },

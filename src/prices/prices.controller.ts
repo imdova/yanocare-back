@@ -174,16 +174,19 @@ export class PricesController {
 
   @Put('price-lists/:branchId/visits')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Opening hours and the home collection fee' })
+  @ApiOperation({
+    summary: 'Opening hours, the home collection fee and insurance',
+  })
   async setVisits(
     @CurrentUser() user: UserDocument,
     @BranchId() branchId: string,
     @Body({ schema: visitDetailsSchema })
-    { hours, homeCollectionFee }: VisitDetails,
+    { hours, homeCollectionFee, insurers }: VisitDetails,
   ): Promise<void> {
     await this.providers.setVisitDetails(branchId, {
       hours,
       homeCollectionFee: homeCollectionFee ?? undefined,
+      insurers,
     });
     await this.audit.record(user._id, 'branch_changed', branchId);
   }

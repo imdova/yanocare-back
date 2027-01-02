@@ -26,6 +26,7 @@ export interface PlaceResponse extends Pick<
   hours: Pick<OpeningHours, 'opensAt' | 'closesAt' | 'closedDays'> | null;
   /** Whole piastres. Null when the lab does not visit homes. */
   homeCollectionFee: number | null;
+  insurers: string[];
   /**
    * What it does, without the prices: other places read this too. A patient
    * gets the price with an offer.
@@ -93,6 +94,7 @@ export class PlacesController {
               }
             : null,
           homeCollectionFee: homeCollectionFee ?? null,
+          insurers: item.branch.insurers,
           items: items.get(id) ?? [],
           rating: ratings.get(id) ?? null,
         },

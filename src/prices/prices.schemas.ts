@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { insurersSchema } from '../insurers/insurer-names.js';
 import { slugSchema } from '../shared/slug.schema.js';
 
 const note = z.string().trim().max(300);
@@ -35,5 +36,6 @@ export const visitDetailsSchema = z.strictObject({
     .refine((hours) => hours.opensAt < hours.closesAt, { path: ['closesAt'] }),
   /** Whole piastres. `null` means the branch does not visit homes. */
   homeCollectionFee: z.int().min(0).max(100_000_000).nullable(),
+  insurers: insurersSchema,
 });
 export type VisitDetails = z.infer<typeof visitDetailsSchema>;

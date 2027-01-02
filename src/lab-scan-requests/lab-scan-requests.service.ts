@@ -5,6 +5,7 @@ import { CareServicesService } from '../care-services/care-services.service.js';
 import type { CatalogueKind } from '../catalogue/catalogue-item.schema.js';
 import { isDuplicateKey } from '../infrastructure/database/is-duplicate-key.js';
 import { PrivateFiles } from '../infrastructure/files/private-files.js';
+import { healthConsentFor } from './health-consent.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LabScanRequestDocument } from './lab-scan-request.schema.js';
 import {
@@ -12,7 +13,6 @@ import {
   type PatientContacts,
 } from './lab-scan-requests.repository.js';
 import {
-  healthConsentVersions,
   termsVersion,
   type CreateLabScanRequest,
 } from './lab-scan-requests.schemas.js';
@@ -70,7 +70,7 @@ export class LabScanRequestsService {
         consents: [
           {
             purpose: 'health_data',
-            textVersion: healthConsentVersions[input.patient.relation],
+            textVersion: healthConsentFor(input.patient),
           },
           { purpose: 'terms', textVersion: termsVersion },
         ],

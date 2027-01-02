@@ -18,6 +18,7 @@ export interface OwnBranch {
   hours: VisitDetails['hours'] | null;
   /** Whole piastres. */
   homeCollectionFee: number | null;
+  insurers: string[];
   prices: { count: number; checkedAt: Date } | null;
 }
 
@@ -52,6 +53,7 @@ export class OwnPlaceService {
         isOpen: branch.verified,
         hours: branch.hours ?? null,
         homeCollectionFee: branch.homeCollectionFee ?? null,
+        insurers: branch.insurers,
         prices: summaries.get(branch._id.toString()) ?? null,
       })),
     };
@@ -73,11 +75,12 @@ export class OwnPlaceService {
   async setVisits(
     manager: UserDocument,
     branchId: string,
-    { hours, homeCollectionFee }: VisitDetails,
+    { hours, homeCollectionFee, insurers }: VisitDetails,
   ): Promise<void> {
     const { provider } = await this.require(manager, branchId);
     await this.providers.setVisitDetails(branchId, {
       hours,
+      insurers,
       // Only labs visit homes.
       homeCollectionFee:
         provider.type === 'lab' ? (homeCollectionFee ?? undefined) : undefined,
