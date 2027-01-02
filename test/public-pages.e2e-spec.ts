@@ -68,6 +68,23 @@ describe('Public pages (e2e)', () => {
     });
   });
 
+  it('puts a complaint first, with the request it is about', async () => {
+    const contact = { kind: 'contact', ...person };
+    await send({ ...contact, message: 'سؤال عن الحجز', topic: 'question' });
+    await send({
+      ...contact,
+      message: 'السعر كان مختلف',
+      topic: 'complaint',
+      reference: 'YC-482175',
+    }).expect(204);
+    expect(await listed('contact')).toMatchObject([
+      { topic: 'complaint', reference: 'YC-482175' },
+      { topic: 'question', reference: null },
+    ]);
+    const wrong = await send({ ...contact, message: 'سؤال', reference: 'a b' });
+    expect(wrong.body.error.fields).toContain('reference');
+  });
+
   it('follows a message from one call to the next', async () => {
     await send({ kind: 'contact', ...person, message: 'عندي شكوى' });
     await send({ kind: 'contact', ...person, message: 'رسالة تانية' });

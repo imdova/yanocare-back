@@ -34,6 +34,8 @@ export interface EnquiryResponse {
   patientId: string | null;
   message: string;
   topic: EnquiryTopic | null;
+  /** As the visitor typed it, so it may not exist. */
+  reference: string | null;
   place: {
     name: string;
     type: PlaceType;
@@ -176,6 +178,7 @@ export class EnquiryDeskService {
         patientId: patients.get(row.mobile) ?? null,
         message: row.message,
         topic: row.topic ?? null,
+        reference: row.reference ?? null,
         place:
           placeName && placeType
             ? {

@@ -19,6 +19,11 @@ export const createEnquirySchema = z.discriminatedUnion('kind', [
     kind: z.literal('contact'),
     ...person,
     message: message.min(5),
+    topic: z.enum(enquiryTopics).optional(),
+    reference: z
+      .string()
+      .regex(/^[A-Z0-9-]{4,20}$/)
+      .optional(),
   }),
   z.strictObject({
     kind: z.literal('partner'),

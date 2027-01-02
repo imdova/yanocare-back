@@ -13,7 +13,7 @@ export const placeTypes = [
 ] as const;
 export type PlaceType = (typeof placeTypes)[number];
 
-/** What it is about. The team sets it after reading. */
+/** What it is about. The visitor says it, and the team can correct it. */
 export const enquiryTopics = [
   'complaint',
   'question',
@@ -88,6 +88,10 @@ export class Enquiry {
 
   @Prop({ type: String, enum: enquiryTopics })
   topic?: EnquiryTopic;
+
+  /** The request or booking it is about, as the visitor typed it. */
+  @Prop({ type: String })
+  reference?: string;
 
   /** The day to call again, as YYYY-MM-DD in Cairo. */
   @Prop({ type: String })
