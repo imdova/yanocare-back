@@ -21,6 +21,7 @@ import {
   PricesService,
   type PriceSummary,
 } from './prices.service.js';
+import { middleOf } from '../shared/middle-of.js';
 
 /** A lab or scan centre branch, and how complete its prices are. */
 export interface PricedBranch {
@@ -246,12 +247,6 @@ const namesOf = ({ provider, branch }: BranchOfProvider) => ({
   provider: { ar: provider.nameAr, en: provider.nameEn },
   branch: { ar: branch.nameAr, en: branch.nameEn },
 });
-
-/** Between the two in the middle when their number is even. */
-function middleOf(sorted: number[]): number {
-  const half = (sorted.length - 1) / 2;
-  return Math.round((sorted[Math.floor(half)] + sorted[Math.ceil(half)]) / 2);
-}
 
 function toCompared(
   { slug, kind, name }: Pick<ComparedItem, 'slug' | 'kind' | 'name'>,
