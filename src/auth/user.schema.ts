@@ -5,6 +5,8 @@ export const userRoles = [
   'patient',
   'operations',
   'provider',
+  /** Always together with `provider`, so a manager can do what reception does. */
+  'place_manager',
   'catalogue',
   'finance',
   'admin',

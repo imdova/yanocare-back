@@ -15,6 +15,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
+import type { ScheduleResponse } from '../doctors/doctor.response.js';
 import { declineSchema, type Decline } from '../bookings/bookings.schemas.js';
 import {
   saveScheduleSchema,
@@ -53,8 +54,16 @@ export class ClinicController {
     return this.clinic.open(user, tab, practiceId);
   }
 
+  @Get('schedules')
+  @Roles('place_manager')
+  @ApiOperation({ summary: 'Hours and prices of the doctors at my branches' })
+  schedules(@CurrentUser() user: UserDocument): Promise<ScheduleResponse[]> {
+    return this.clinic.schedules(user);
+  }
+
   @Put('schedules/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @Roles('place_manager', 'operations', 'admin')
   @ApiOperation({ summary: 'Hours, prices and days off of one doctor here' })
   saveSchedule(
     @CurrentUser() user: UserDocument,

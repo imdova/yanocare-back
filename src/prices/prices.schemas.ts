@@ -1,4 +1,27 @@
 import { z } from 'zod';
+import { slugSchema } from '../shared/slug.schema.js';
+
+const note = z.string().trim().max(300);
+
+/** Only the items that change. Piastres, and `null` for not offered. */
+export const savePricesSchema = z.strictObject({
+  prices: z
+    .array(
+      z.strictObject({
+        slug: slugSchema,
+        price: z.int().min(1).max(100_000_000).nullable(),
+        exclusions: note,
+        preparation: note,
+      }),
+    )
+    .min(1)
+    .max(1000)
+    .refine(
+      (prices) =>
+        new Set(prices.map(({ slug }) => slug)).size === prices.length,
+    ),
+});
+export type SavePrices = z.infer<typeof savePricesSchema>;
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 

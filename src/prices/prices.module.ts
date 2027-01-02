@@ -33,5 +33,6 @@ import { PricesService } from './prices.service.js';
   ],
   controllers: [ItemPricesController, PackagesController, PricesController],
   providers: [PricesService, PriceListOffersService],
+  exports: [PricesService],
 })
 export class PricesModule {}

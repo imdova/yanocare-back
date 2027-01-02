@@ -229,22 +229,23 @@ describe('Doctors and appointments (e2e)', () => {
     await call(stranger, 'get', path).expect(404);
     await call(stranger, 'get', '/clinic').expect(403);
     const otherBranch = await clinic.addBranch('clinic');
-    const other = (await clinic.addStaff('provider', [otherBranch])).cookie;
+    const other = (await clinic.addStaff('place_manager', [otherBranch]))
+      .cookie;
+    const manager = (await clinic.addStaff('place_manager', [branchId])).cookie;
     await call(other, 'post', `/clinic/appointments/${code}/confirm`).expect(
       404,
     );
-    await call(
-      other,
-      'put',
-      `/clinic/schedules/${practiceId}`,
-      schedule,
-    ).expect(404);
-    await call(
-      reception,
-      'put',
-      `/clinic/schedules/${practiceId}`,
-      schedule,
-    ).expect(204);
+    const save = (cookie: string) =>
+      call(cookie, 'put', `/clinic/schedules/${practiceId}`, schedule);
+    await save(other).expect(404);
+    // Reception answers patients. Prices and hours are the manager's.
+    await save(reception).expect(403);
+    await save(manager).expect(204);
+
+    const own = await call(manager, 'get', '/clinic/schedules').expect(200);
+    expect(own.body).toMatchObject([{ id: practiceId }]);
+    const theirs = await call(other, 'get', '/clinic/schedules').expect(200);
+    expect(theirs.body).toEqual([]);
   });
 
   it('erases addresses and reasons with the account', async () => {

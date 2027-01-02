@@ -17,6 +17,7 @@ import {
 import {
   readPriceSheet,
   writePriceSheet,
+  type ReadRow,
   type RowProblem,
   type SheetPrice,
 } from './price-sheet.js';
@@ -31,6 +32,17 @@ export interface PriceChange {
   /** Whole piastres. `null` means not offered. */
   from: number | null;
   to: number | null;
+}
+
+/** One item the branch could offer, as it is today. */
+export interface PricedItem extends SheetPrice {
+  name: LocalizedText;
+}
+
+export interface PriceList {
+  /** When the oldest price was checked, or null when there are none. */
+  checkedAt: Date | null;
+  items: PricedItem[];
 }
 
 export interface PriceFileResult {
@@ -52,6 +64,19 @@ export interface PriceRange {
   places: number;
   from: number;
   to: number;
+}
+
+interface LoadedPrices {
+  items: { slug: string; name: LocalizedText }[];
+  /** Today's prices, by item. */
+  current: Map<string, SheetPrice>;
+  checkedAt: Date | null;
+}
+
+interface Comparison {
+  result: PriceFileResult;
+  rows: SheetPrice[];
+  current: Map<string, SheetPrice>;
 }
 
 @Injectable()
@@ -96,18 +121,71 @@ export class PricesService {
     );
   }
 
-  /** What the file would change. Saves nothing. */
-  async check(branchId: string, file: Buffer): Promise<PriceFileResult> {
-    return (await this.compare(branchId, file)).result;
+  async list(branchId: string): Promise<PriceList> {
+    const { items, current, checkedAt } = await this.load(branchId);
+    return {
+      checkedAt,
+      items: items.map(({ slug, name }) => ({
+        ...(current.get(slug) ?? {
+          slug,
+          price: null,
+          exclusions: '',
+          preparation: '',
+        }),
+        name,
+      })),
+    };
   }
 
-  /** All rows or none. Items the file does not mention keep their price. */
-  async save(
+  /** The place says that today's prices are still right. */
+  async confirm(branchId: string, staffId: Types.ObjectId): Promise<void> {
+    const { branch } = await this.requireBranch(branchId);
+    await this.prices.updateMany(
+      { branchId: branch._id, validTo: null },
+      { checkedAt: new Date() },
+    );
+    await this.audit.record(staffId, 'prices_changed', branchId);
+  }
+
+  /** What the file would change. Saves nothing. */
+  async check(branchId: string, file: Buffer): Promise<PriceFileResult> {
+    return (await this.compareFile(branchId, file)).result;
+  }
+
+  async saveFile(
     branchId: string,
     file: Buffer,
     staffId: Types.ObjectId,
   ): Promise<PriceFileResult> {
-    const { result, rows, current } = await this.compare(branchId, file);
+    return this.apply(
+      branchId,
+      await this.compareFile(branchId, file),
+      staffId,
+    );
+  }
+
+  async save(
+    branchId: string,
+    prices: SheetPrice[],
+    staffId: Types.ObjectId,
+  ): Promise<PriceFileResult> {
+    const loaded = await this.load(branchId);
+    const known = new Set(loaded.items.map(({ slug }) => slug));
+    const read = prices.map((price, index): ReadRow => {
+      const row = { row: index + 1, slug: price.slug };
+      return known.has(price.slug)
+        ? { ...row, price }
+        : { ...row, problem: 'unknown_item' };
+    });
+    return this.apply(branchId, compare(read, loaded), staffId);
+  }
+
+  /** All rows or none. Items that are not mentioned keep their price. */
+  private async apply(
+    branchId: string,
+    { result, rows, current }: Comparison,
+    staffId: Types.ObjectId,
+  ): Promise<PriceFileResult> {
     if (result.problems.length > 0) {
       throw new ApiException('price_file_has_errors');
     }
@@ -213,30 +291,16 @@ export class PricesService {
     return prices;
   }
 
-  private async compare(branchId: string, file: Buffer) {
-    const { items, current } = await this.load(branchId);
-    const names = new Map(items.map(({ slug, name }) => [slug, name]));
-    const read = await readPriceSheet(file, new Set(names.keys()));
-    const rows = read.flatMap(({ price }) => (price ? [price] : []));
-    const changes = rows.filter((row) => !isSame(row, current.get(row.slug)));
-    const result: PriceFileResult = {
-      changes: changes.map((row) => ({
-        slug: row.slug,
-        name: names.get(row.slug)!,
-        from: current.get(row.slug)?.price ?? null,
-        to: row.price,
-      })),
-      unchanged: rows.filter(
-        (row) => row.price !== null && !changes.includes(row),
-      ).length,
-      problems: read.flatMap(({ row, slug, problem }) =>
-        problem ? [{ row, slug, problem }] : [],
-      ),
-    };
-    return { result, rows, current };
+  private async compareFile(
+    branchId: string,
+    file: Buffer,
+  ): Promise<Comparison> {
+    const loaded = await this.load(branchId);
+    const known = new Set(loaded.items.map(({ slug }) => slug));
+    return compare(await readPriceSheet(file, known), loaded);
   }
 
-  private async load(branchId: string) {
+  private async load(branchId: string): Promise<LoadedPrices> {
     const { branch, provider } = await this.requireBranch(branchId);
     const kind = itemKindOf[provider.type];
     if (!kind) throw new ApiException('branch_not_found');
@@ -250,7 +314,12 @@ export class PricesService {
         { slug, price, exclusions, preparation },
       ]),
     );
-    return { items, current };
+    const checked = rows.map(({ checkedAt }) => checkedAt.getTime());
+    return {
+      items,
+      current,
+      checkedAt: checked.length > 0 ? new Date(Math.min(...checked)) : null,
+    };
   }
 
   private async requireBranch(id: string): Promise<BranchOfProvider> {
@@ -258,6 +327,30 @@ export class PricesService {
     if (!found) throw new ApiException('branch_not_found');
     return found;
   }
+}
+
+function compare(
+  read: ReadRow[],
+  { items, current }: LoadedPrices,
+): Comparison {
+  const names = new Map(items.map(({ slug, name }) => [slug, name]));
+  const rows = read.flatMap(({ price }) => (price ? [price] : []));
+  const changes = rows.filter((row) => !isSame(row, current.get(row.slug)));
+  const result: PriceFileResult = {
+    changes: changes.map((row) => ({
+      slug: row.slug,
+      name: names.get(row.slug)!,
+      from: current.get(row.slug)?.price ?? null,
+      to: row.price,
+    })),
+    unchanged: rows.filter(
+      (row) => row.price !== null && !changes.includes(row),
+    ).length,
+    problems: read.flatMap(({ row, slug, problem }) =>
+      problem ? [{ row, slug, problem }] : [],
+    ),
+  };
+  return { result, rows, current };
 }
 
 function isSame(row: SheetPrice, now: SheetPrice | undefined): boolean {
