@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { CommissionLine } from '../src/finance/commission-line.schema.js';
+import { QuoteRequest } from '../src/written-quotes/quote-request.schema.js';
 import { Clinic, inDays } from './clinic.js';
 import { photo } from './patient.js';
 import { startTestApp, type TestApp } from './test-app.js';
@@ -426,19 +427,123 @@ describe('Medicines and written quotes (e2e)', () => {
       const chosen = await call(
         clinic.staff,
         'get',
-        '/ops/quote-requests?group=chosen',
+        '/ops/quote-requests?turn=call',
       );
       expect(chosen.body.requests[0]).toMatchObject({
+        status: 'chosen',
+        quoteCount: 2,
+      });
+      const { body: file } = await call(clinic.staff, 'get', staffPath);
+      expect(file).toMatchObject({
         chosenQuoteId: quoteId,
         patient: { name: 'منى سعيد' },
       });
       await call(
         clinic.staff,
         'get',
-        `${staffPath}/files/${chosen.body.requests[0].files[0].id}`,
+        `${staffPath}/files/${file.files[0].id}`,
       ).expect(200);
-      await call(clinic.staff, 'post', `${staffPath}/called`).expect(204);
+
+      const called = (result: string, text?: string) =>
+        call(clinic.staff, 'post', `${staffPath}/called`, { result, text });
+      await called('no_answer').expect(204);
+      expect(await clinic.statusOf(cookie, path)).toBe('chosen');
+      await called('arranged', 'الكشف يوم الأحد').expect(204);
       expect(await clinic.statusOf(cookie, path)).toBe('closed');
+      await called('not_going').expect(409);
+      const { body: after } = await call(clinic.staff, 'get', staffPath);
+      expect(
+        after.steps.map(({ kind, by }: { kind: string; by: string }) => [
+          kind,
+          by,
+        ]),
+      ).toEqual([
+        ['submitted', 'patient'],
+        ['quoted', 'team'],
+        ['chosen', 'patient'],
+        ['reports_viewed', 'team'],
+        ['called', 'team'],
+        ['called', 'team'],
+      ]);
+      expect(after.steps[5]).toMatchObject({
+        result: 'arranged',
+        note: 'الكشف يوم الأحد',
+      });
+    });
+
+    it('remembers which places were asked', async () => {
+      const { staffPath, cookie, path } = await newRequest();
+      const ask = (name: string) =>
+        call(clinic.staff, 'post', `${staffPath}/asked`, { name });
+      await ask('مستشفى النيل التجريبي').expect(204);
+      await ask('مستشفى النيل التجريبي').expect(409);
+      await ask('مستشفى الواحة التجريبي').expect(204);
+      const read = async () =>
+        (await call(clinic.staff, 'get', staffPath).expect(200)).body;
+      const [first] = (await read()).asked;
+      expect(first).toMatchObject({ state: 'waiting' });
+      await call(clinic.staff, 'put', `${staffPath}/asked/${first.id}`, {
+        state: 'declined',
+      }).expect(204);
+      const { asked, steps } = await read();
+      expect(asked.map(({ state }: { state: string }) => state)).toEqual([
+        'declined',
+        'waiting',
+      ]);
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'declined',
+        place: 'مستشفى النيل التجريبي',
+      });
+      // The patient sees the quotes, not who refused.
+      const mine = await call(cookie, 'get', path).expect(200);
+      expect(mine.body).not.toHaveProperty('asked');
+    });
+
+    it('asks for more quotes when none of them fits', async () => {
+      const { cookie, path, staffPath } = await newRequest();
+      await call(clinic.staff, 'post', `${staffPath}/quotes`, {
+        quotes: [quote()],
+      }).expect(204);
+      const quoteId = (await call(cookie, 'get', path)).body.quotes[0].id;
+      await call(cookie, 'post', `${path}/choose`, { quoteId }).expect(204);
+      await call(clinic.staff, 'post', `${staffPath}/called`, {
+        result: 'other_quotes',
+      }).expect(204);
+      const { body } = await call(cookie, 'get', path);
+      expect(body).toMatchObject({ status: 'submitted', chosenQuoteId: null });
+      expect(body.quotes).toHaveLength(1);
+    });
+
+    it('takes a request back when all its quotes have ended', async () => {
+      const { staffPath } = await newRequest();
+      await call(clinic.staff, 'post', `${staffPath}/quotes`, {
+        quotes: [quote()],
+      }).expect(204);
+      const reference = staffPath.split('/').at(-1);
+      const listed = async (turn: string) => {
+        const { body } = await call(
+          clinic.staff,
+          'get',
+          `/ops/quote-requests?turn=${turn}`,
+        ).expect(200);
+        return body.requests.find(
+          (row: { reference: string }) => row.reference === reference,
+        );
+      };
+      expect(await listed('team')).toBeUndefined();
+      expect(await listed('patient')).toMatchObject({ isExpired: false });
+      await test
+        .model(QuoteRequest)
+        .updateOne({ reference }, { 'quotes.0.validUntil': '2026-01-01' });
+      expect(await listed('patient')).toBeUndefined();
+      expect(await listed('team')).toMatchObject({ isExpired: true });
+
+      const cancel = (input: object) =>
+        call(clinic.staff, 'post', `${staffPath}/cancel`, input);
+      await cancel({ reason: 'other' }).expect(400);
+      await cancel({ reason: 'no_quotes' }).expect(204);
+      await cancel({ reason: 'no_quotes' }).expect(409);
+      expect(await listed('done')).toMatchObject({ status: 'cancelled' });
     });
 
     it('keeps one patient’s request from everyone else', async () => {
