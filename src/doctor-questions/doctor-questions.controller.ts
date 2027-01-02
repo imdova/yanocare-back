@@ -12,19 +12,13 @@ import {
 import { ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { PatientGuard } from '../auth/patient.guard.js';
-import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import {
-  answerQuestionSchema,
   askQuestionSchema,
-  questionListSchema,
   searchAnswersSchema,
-  type AnswerQuestion,
   type AskQuestion,
-  type QuestionList,
   type SearchAnswers,
 } from './doctor-questions.schemas.js';
 import {
@@ -74,30 +68,5 @@ export class DoctorQuestionsController {
   @ApiOperation({ summary: 'My questions with their answers' })
   list(@CurrentUser() user: UserDocument): Promise<QuestionResponse[]> {
     return this.questions.listForPatient(user._id);
-  }
-}
-
-@Controller('ops/doctor-questions')
-@UseGuards(SessionGuard, RolesGuard)
-@Roles('operations', 'admin')
-export class StaffDoctorQuestionsController {
-  constructor(private readonly questions: DoctorQuestionsService) {}
-
-  @Get()
-  @ApiOperation({ summary: 'Questions, without who asked' })
-  list(
-    @Query('list', { schema: questionListSchema }) list: QuestionList,
-  ): Promise<QuestionResponse[]> {
-    return this.questions.listForStaff(list);
-  }
-
-  @Post(':id/answer')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Save a verified doctor’s answer' })
-  answer(
-    @Param('id', { schema: objectIdSchema }) id: string,
-    @Body({ schema: answerQuestionSchema }) input: AnswerQuestion,
-  ): Promise<void> {
-    return this.questions.answer(id, input);
   }
 }

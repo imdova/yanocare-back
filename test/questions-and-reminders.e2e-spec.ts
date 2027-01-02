@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Booking } from '../src/bookings/booking.schema.js';
+import { DoctorAnswer } from '../src/doctor-questions/doctor-answer.schema.js';
 import { RemindersService } from '../src/reminders/reminders.service.js';
 import { addDays, cairoDate, cairoInstant } from '../src/shared/cairo-date.js';
 import { Clinic, labSlot } from './clinic.js';
@@ -25,6 +26,14 @@ describe('Questions to a doctor, and reminders (e2e)', () => {
     answer: 'المية العادية مسموحة في أغلب التحاليل، واسأل المعمل برضه.',
     isPublic: true,
   };
+  const listed = async (turn: string) =>
+    (
+      await call(
+        clinic.staff,
+        'get',
+        `/ops/doctor-questions?turn=${turn}`,
+      ).expect(200)
+    ).body.questions;
   const search = async (q = '') =>
     (await test.http().get('/api/v1/doctor-answers').query({ q }).expect(200))
       .body;
@@ -61,8 +70,7 @@ describe('Questions to a doctor, and reminders (e2e)', () => {
     await call(cookie, 'post', '/doctor-questions', form).expect(204);
     await call(cookie, 'post', '/doctor-questions', form).expect(204);
 
-    const list = (await call(clinic.staff, 'get', '/ops/doctor-questions'))
-      .body;
+    const list = await listed('team');
     expect(list).toHaveLength(1);
     expect(JSON.stringify(list)).not.toContain(mobile);
     const reply = (body: object) =>
@@ -88,14 +96,86 @@ describe('Questions to a doctor, and reminders (e2e)', () => {
     expect(await search('عظام')).toHaveLength(0);
     await test.http().get(`/api/v1/doctor-answers/${found.id}`).expect(200);
 
+    // The patient's own words go with the account. The public answer stays.
     await call(cookie, 'post', '/account/delete').expect(204);
     expect(await search()).toHaveLength(1);
-    const left = await call(
-      clinic.staff,
-      'get',
-      '/ops/doctor-questions?list=answered',
+    const [left] = await listed('published');
+    expect(left.text).toBe(answer.question);
+
+    const path = `/ops/doctor-questions/${left.id}`;
+    const { body: file } = await call(clinic.staff, 'get', path).expect(200);
+    expect(
+      file.steps.map(({ kind, by }: { kind: string; by: string }) => [
+        kind,
+        by,
+      ]),
+    ).toEqual([
+      ['asked', 'patient'],
+      ['kept_private', 'team'],
+      ['published', 'team'],
+    ]);
+    await call(clinic.staff, 'post', `${path}/unpublish`).expect(204);
+    await call(clinic.staff, 'post', `${path}/unpublish`).expect(409);
+    expect(await search()).toHaveLength(0);
+    expect(await listed('private')).toHaveLength(1);
+  });
+
+  it('follows a question to the doctor and back', async () => {
+    const cookie = await clinic.patients.signIn();
+    await call(cookie, 'post', '/doctor-questions', question()).expect(204);
+    const [{ id }] = await listed('team');
+    const path = `/ops/doctor-questions/${id}`;
+    const file = async () =>
+      (await call(clinic.staff, 'get', path).expect(200)).body;
+    expect((await file()).doctors[0]).toMatchObject({
+      slug: 'sara-mansour',
+      isSameSpecialty: true,
+      waiting: 0,
+    });
+    const send = (doctor: string) =>
+      call(clinic.staff, 'post', `${path}/send`, { doctor });
+    await send('nobody').expect(404);
+    await send('sara-mansour').expect(204);
+    expect(await listed('team')).toHaveLength(0);
+    expect((await listed('doctor'))[0].doctor.ar).toBe('د. سارة منصور');
+    expect(await file()).toMatchObject({
+      doctorSlug: 'sara-mansour',
+      doctors: [{ waiting: 1 }],
+    });
+
+    await call(clinic.staff, 'post', `${path}/answer`, answer).expect(204);
+    await send('sara-mansour').expect(409);
+    expect(await listed('team')).toHaveLength(0);
+    await test
+      .model(DoctorAnswer)
+      .updateMany({}, { reviewedAt: new Date('2020-01-01') });
+    expect(await listed('published')).toHaveLength(0);
+    expect((await listed('team'))[0]).toMatchObject({ id, needsReview: true });
+  });
+
+  it('tells the patient why nobody will answer', async () => {
+    const mobile = clinic.patients.newMobile();
+    const cookie = await clinic.patients.signIn(mobile);
+    await call(
+      cookie,
+      'post',
+      '/doctor-questions',
+      question({ text: 'سؤال مستعجل محتاج رد دلوقتي حالًا' }),
+    ).expect(204);
+    const asked = (await listed('team')).find(
+      ({ needsReview }: { needsReview: boolean }) => !needsReview,
     );
-    expect(left.body).toHaveLength(0);
+    const path = `/ops/doctor-questions/${asked.id}`;
+    const close = (reason: string) =>
+      call(clinic.staff, 'post', `${path}/close`, { reason });
+    await close('because').expect(400);
+    await close('urgent').expect(204);
+    await close('urgent').expect(409);
+    await call(clinic.staff, 'post', `${path}/answer`, answer).expect(409);
+    expect(test.sms.last.get(mobile)).toContain('/account/questions');
+    const mine = await call(cookie, 'get', '/doctor-questions').expect(200);
+    expect(mine.body[0]).toMatchObject({ closeReason: 'urgent', answer: null });
+    expect(await listed('closed')).toHaveLength(1);
   });
 
   it('reminds a patient once, the day before a confirmed visit', async () => {

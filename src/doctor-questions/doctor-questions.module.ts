@@ -14,8 +14,9 @@ import {
 import {
   DoctorAnswersController,
   DoctorQuestionsController,
-  StaffDoctorQuestionsController,
 } from './doctor-questions.controller.js';
+import { QuestionDeskController } from './question-desk.controller.js';
+import { QuestionDeskService } from './question-desk.service.js';
 import { DoctorQuestionsService } from './doctor-questions.service.js';
 
 @Module({
@@ -34,8 +35,8 @@ import { DoctorQuestionsService } from './doctor-questions.service.js';
   controllers: [
     DoctorAnswersController,
     DoctorQuestionsController,
-    StaffDoctorQuestionsController,
+    QuestionDeskController,
   ],
-  providers: [DoctorQuestionsService],
+  providers: [DoctorQuestionsService, QuestionDeskService],
 })
 export class DoctorQuestionsModule {}
