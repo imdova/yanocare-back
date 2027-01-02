@@ -25,6 +25,7 @@ import {
   type SaveSchedule,
 } from './doctors.schemas.js';
 import { DoctorsService } from './doctors.service.js';
+import { specialties } from './specialties.js';
 
 const verifySchema = z.strictObject({ verified: z.boolean() });
 const activeSchema = z.strictObject({ active: z.boolean() });
@@ -32,6 +33,7 @@ const activeSchema = z.strictObject({ active: z.boolean() });
 export interface DoctorName {
   slug: string;
   name: LocalizedText;
+  specialty: LocalizedText;
   verified: boolean;
 }
 
@@ -54,6 +56,7 @@ export class DoctorsAdminController {
     return (await this.doctors.listDoctors()).map((doctor) => ({
       slug: doctor.slug,
       name: { ar: doctor.nameAr, en: doctor.nameEn },
+      specialty: specialties[doctor.specialty].name,
       verified: doctor.verified,
     }));
   }

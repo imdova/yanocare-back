@@ -90,6 +90,12 @@ describe('The file of a doctor (e2e)', () => {
       await clinic.call(cookie, 'get', path).expect(403);
       await clinic.call(cookie, 'get', '/admin/doctor-files').expect(403);
     }
+    // Operations choose who answered a question, by name only.
+    const names = await clinic
+      .call(clinic.staff, 'get', '/admin/doctors')
+      .expect(200);
+    expect(names.body).toMatchObject([{ slug, specialty: { ar: 'باطنة' } }]);
+    expect(JSON.stringify(names.body)).not.toContain(doctor.licenceNumber);
     await test.http().get(`/api/v1${path}`).expect(401);
     await upload('a.html', Buffer.from('<script></script>')).expect(400);
   });
