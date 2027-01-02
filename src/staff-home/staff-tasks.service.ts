@@ -21,6 +21,7 @@ import {
 } from '../service-interests/service-interest.schema.js';
 import { weakReview } from '../reviews/weak-review.js';
 import { QuoteRequest } from '../written-quotes/quote-request.schema.js';
+import { waitsForTeam } from '../written-quotes/quote-turns.js';
 
 export const taskKeys = [
   'requests',
@@ -95,7 +96,12 @@ export class StaffTasksService {
         { status: 'submitted' },
         'statusSince',
       ),
-      this.task('quotes', QuoteRequest, { status: 'submitted' }, 'statusSince'),
+      this.task(
+        'quotes',
+        QuoteRequest,
+        waitsForTeam(cairoDate(new Date())),
+        'statusSince',
+      ),
       this.task('questions', DoctorQuestion, { answerId: { $exists: false } }),
       this.task('enquiries', Enquiry, { answeredAt: null }),
       this.task('interests', ServiceInterest, withStatus('new')),

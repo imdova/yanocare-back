@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { SchemaTypes, type HydratedDocument, type Types } from 'mongoose';
+import { closeReasons } from '../shared/close.schema.js';
 import {
   StoredFile,
   StoredFileSchema,
@@ -12,7 +13,7 @@ export type QuotedService = (typeof quotedServices)[number];
  * submitted  - operations ask places for written prices
  * quoted     - the patient compares
  * chosen     - the patient asked for a call about one of them
- * closed     - someone called
+ * closed     - someone called, and it ended
  */
 export const quoteStatuses = [
   'submitted',
@@ -73,6 +74,83 @@ export class WrittenQuote {
 }
 const WrittenQuoteSchema = SchemaFactory.createForClass(WrittenQuote);
 
+/** waiting - no answer yet. quoted - its paper arrived. */
+export const askedStates = ['waiting', 'quoted', 'declined'] as const;
+export type AskedState = (typeof askedStates)[number];
+
+/** A hospital or a care company that our team asked for a price. */
+@Schema()
+export class AskedPlace {
+  _id: Types.ObjectId;
+
+  @Prop({ type: String, required: true })
+  name: string;
+
+  @Prop({ type: String, required: true, enum: askedStates, default: 'waiting' })
+  state: AskedState;
+
+  @Prop({ type: Date, required: true })
+  askedAt: Date;
+}
+const AskedPlaceSchema = SchemaFactory.createForClass(AskedPlace);
+
+/**
+ * arranged     - a visit with the place is arranged, outside Yano Care
+ * other_quotes - none of these fits, so we ask more places
+ * not_going    - the patient will not continue
+ * no_answer    - we call again
+ */
+export const callResults = [
+  'arranged',
+  'other_quotes',
+  'not_going',
+  'no_answer',
+] as const;
+export type CallResult = (typeof callResults)[number];
+
+/** Why our team cancelled it. */
+export const quoteCancelReasons = ['no_quotes', ...closeReasons] as const;
+export type QuoteCancelReason = (typeof quoteCancelReasons)[number];
+
+export const quoteEventKinds = [
+  'asked',
+  'declined',
+  'quoted',
+  'chosen',
+  'called',
+  'cancelled',
+] as const;
+export type QuoteEventKind = (typeof quoteEventKinds)[number];
+
+/** Requests from before this was kept have no events. */
+@Schema({ _id: false })
+export class QuoteEvent {
+  @Prop({ type: String, required: true, enum: quoteEventKinds })
+  kind: QuoteEventKind;
+
+  @Prop({ type: SchemaTypes.ObjectId, required: true })
+  actorUserId: Types.ObjectId;
+
+  @Prop({ type: Date, required: true })
+  at: Date;
+
+  /** The place it was about. */
+  @Prop({ type: String })
+  place?: string;
+
+  @Prop({ type: String, enum: callResults })
+  result?: CallResult;
+
+  /** Only when our team cancelled it. */
+  @Prop({ type: String, enum: quoteCancelReasons })
+  reason?: QuoteCancelReason;
+
+  /** Free text. It can be about the patient, so it goes with the account. */
+  @Prop({ type: String })
+  text?: string;
+}
+const QuoteEventSchema = SchemaFactory.createForClass(QuoteEvent);
+
 @Schema({ timestamps: true, collection: 'quoteRequests' })
 export class QuoteRequest {
   /** Such as YQ-482175. */
@@ -124,6 +202,12 @@ export class QuoteRequest {
 
   @Prop({ type: SchemaTypes.ObjectId })
   chosenQuoteId?: Types.ObjectId;
+
+  @Prop({ type: [AskedPlaceSchema], required: true, default: [] })
+  asked: AskedPlace[];
+
+  @Prop({ type: [QuoteEventSchema], required: true, default: [] })
+  events: QuoteEvent[];
 
   createdAt: Date;
 }

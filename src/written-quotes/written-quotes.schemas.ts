@@ -1,9 +1,13 @@
 import { z } from 'zod';
+import { closeSchema } from '../shared/close.schema.js';
 import { jsonForm } from '../shared/json-form.schema.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import {
+  askedStates,
+  callResults,
   careTypes,
+  quoteCancelReasons,
   quotedServices,
   startTimes,
 } from './quote-request.schema.js';
@@ -62,6 +66,22 @@ export type SendQuotes = z.infer<typeof sendQuotesSchema>;
 export const chooseQuoteSchema = z.strictObject({ quoteId: objectIdSchema });
 export type ChooseQuote = z.infer<typeof chooseQuoteSchema>;
 
-export const quoteGroups = ['open', 'chosen', 'done'] as const;
-export const quoteGroupSchema = z.enum(quoteGroups).default('open');
-export type QuoteGroup = (typeof quoteGroups)[number];
+export const askPlaceSchema = z.strictObject({ name: line });
+export type AskPlace = z.infer<typeof askPlaceSchema>;
+
+export const askedStateSchema = z.strictObject({ state: z.enum(askedStates) });
+export type SetAskedState = z.infer<typeof askedStateSchema>;
+
+export const callResultSchema = z.strictObject({
+  result: z.enum(callResults),
+  text: z.string().trim().min(3).max(300).optional(),
+});
+export type RecordCall = z.infer<typeof callResultSchema>;
+
+export const cancelQuoteSchema = closeSchema(quoteCancelReasons);
+export type CancelQuote = z.infer<typeof cancelQuoteSchema>;
+
+/** Whose turn it is. */
+export const quoteTurns = ['team', 'patient', 'call', 'done'] as const;
+export const quoteTurnSchema = z.enum(quoteTurns).default('team');
+export type QuoteTurn = (typeof quoteTurns)[number];

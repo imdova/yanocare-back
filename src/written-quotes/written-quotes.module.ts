@@ -7,11 +7,10 @@ import { CareServicesModule } from '../care-services/care-services.module.js';
 import { LabScanRequestsModule } from '../lab-scan-requests/lab-scan-requests.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PersonalDataModule } from '../personal-data/personal-data.module.js';
+import { QuoteDeskController } from './quote-desk.controller.js';
+import { QuoteDeskService } from './quote-desk.service.js';
 import { QuoteRequest, QuoteRequestSchema } from './quote-request.schema.js';
-import {
-  QuoteRequestsController,
-  StaffQuoteRequestsController,
-} from './written-quotes.controller.js';
+import { QuoteRequestsController } from './written-quotes.controller.js';
 import { WrittenQuotesService } from './written-quotes.service.js';
 
 @Module({
@@ -27,7 +26,7 @@ import { WrittenQuotesService } from './written-quotes.service.js';
       { name: QuoteRequest.name, schema: QuoteRequestSchema },
     ]),
   ],
-  controllers: [QuoteRequestsController, StaffQuoteRequestsController],
-  providers: [WrittenQuotesService],
+  controllers: [QuoteRequestsController, QuoteDeskController],
+  providers: [WrittenQuotesService, QuoteDeskService],
 })
 export class WrittenQuotesModule {}
