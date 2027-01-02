@@ -17,6 +17,7 @@ import {
   ServiceInterest,
   withStatus,
 } from '../service-interests/service-interest.schema.js';
+import { weakReview } from '../reviews/weak-review.js';
 import { QuoteRequest } from '../written-quotes/quote-request.schema.js';
 
 export const taskKeys = [
@@ -28,6 +29,7 @@ export const taskKeys = [
   'interests',
   'visits',
   'appointments',
+  'reviews',
   'disputes',
   'branches',
   'licences',
@@ -96,7 +98,21 @@ export class StaffTasksService {
       // The place has to answer these, and the team calls when it does not.
       this.task('visits', Booking, placeTurn, 'askedAt'),
       this.task('appointments', Appointment, placeTurn, 'askedAt'),
+      this.weakReviews(),
     ];
+  }
+
+  /** Unhappy patients that nobody has settled it with yet. */
+  private async weakReviews(): Promise<StaffTask> {
+    const found = await Promise.all([
+      this.task('reviews', Booking, weakReview, 'review.at'),
+      this.task('reviews', Appointment, weakReview, 'review.at'),
+    ]);
+    return {
+      key: 'reviews',
+      count: found.reduce((sum, { count }) => sum + count, 0),
+      since: found.flatMap(({ since }) => since ?? []).sort()[0] ?? null,
+    };
   }
 
   private async task<T>(
@@ -112,8 +128,9 @@ export class StaffTasksService {
       .findOne(waiting)
       .sort({ [sinceField]: 1 })
       .select(sinceField)
-      .lean<Record<string, Date | undefined>>();
-    return { key, count, since: oldest?.[sinceField]?.toISOString() ?? null };
+      .exec();
+    const since = oldest?.get(sinceField) as Date | undefined;
+    return { key, count, since: since?.toISOString() ?? null };
   }
 
   private model<T>(entity: new () => T): Model<T> {

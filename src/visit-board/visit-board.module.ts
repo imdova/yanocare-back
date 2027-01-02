@@ -9,5 +9,6 @@ import { VisitBoardService } from './visit-board.service.js';
   imports: [AuthModule, LabScanRequestsModule],
   controllers: [VisitBoardController],
   providers: [VisitBoardService],
+  exports: [VisitBoardService],
 })
 export class VisitBoardModule {}
