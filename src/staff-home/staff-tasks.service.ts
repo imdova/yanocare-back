@@ -21,6 +21,11 @@ import {
   withStatus,
 } from '../service-interests/service-interest.schema.js';
 import { weakReview } from '../reviews/weak-review.js';
+import type { DeadlineKind } from '../team-rules/deadlines.js';
+import {
+  TeamRulesService,
+  type Deadline,
+} from '../team-rules/team-rules.service.js';
 import { QuoteRequest } from '../written-quotes/quote-request.schema.js';
 import { waitsForTeam } from '../written-quotes/quote-turns.js';
 
@@ -48,6 +53,17 @@ export interface StaffTask {
   count: number;
   /** How long the oldest one has waited. Null when nothing waits. */
   since: string | null;
+  /** When the first of them is late. Null for work without a limit. */
+  dueAt: string | null;
+}
+
+/** When a part of the waiting work is late. */
+interface Limit<T> {
+  /** Leave it out for all of it. */
+  where?: QueryFilter<T>;
+  dueAt: (since: Date) => Date;
+  /** The field with the start of the wait, when it is another one. */
+  from?: string;
 }
 
 /** Without a proposed time, which waits for the patient instead. */
@@ -63,13 +79,21 @@ const finance: StaffRole[] = ['finance', 'admin'];
 /** What waits for each role, so nobody has to open every page to find out. */
 @Injectable()
 export class StaffTasksService {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    private readonly rules: TeamRulesService,
+  ) {}
 
-  list(role: StaffRole): Promise<StaffTask[]> {
+  async list(role: StaffRole): Promise<StaffTask[]> {
+    const deadline = await this.rules.deadlines();
     return Promise.all([
-      ...(operations.includes(role) ? this.operationsTasks() : []),
+      ...(operations.includes(role) ? this.operationsTasks(deadline) : []),
       ...(finance.includes(role)
-        ? [this.task('disputes', Dispute, { resolvedAt: null }, 'openedAt')]
+        ? [
+            this.task('disputes', Dispute, { resolvedAt: null }, 'openedAt', [
+              { dueAt: (since) => deadline('complaint', since) },
+            ]),
+          ]
         : []),
       ...(role === 'admin'
         ? [
@@ -83,36 +107,74 @@ export class StaffTasksService {
     ]);
   }
 
-  private operationsTasks(): Promise<StaffTask>[] {
+  private operationsTasks(deadline: Deadline): Promise<StaffTask>[] {
+    const within = (kind: DeadlineKind) => (since: Date) =>
+      deadline(kind, since);
     return [
       this.task(
         'requests',
         LabScanRequest,
         { status: { $in: ['submitted', 'in_review'] } },
         'statusSince',
+        [{ dueAt: within('request') }],
       ),
       this.task(
         'orders',
         MedicineOrder,
         { status: 'submitted' },
         'statusSince',
+        [{ dueAt: within('order') }],
       ),
       this.task(
         'quotes',
         QuoteRequest,
         waitsForTeam(cairoDate(new Date())),
         'statusSince',
+        [
+          { where: { status: 'submitted' }, dueAt: within('quote') },
+          { where: { status: 'chosen' }, dueAt: within('quoteCall') },
+        ],
       ),
-      this.task('questions', DoctorQuestion, {
-        answerId: null,
-        closedAt: null,
-      }),
-      this.task('enquiries', Enquiry, waitsForCall(cairoDate(new Date()))),
+      this.task(
+        'questions',
+        DoctorQuestion,
+        { answerId: null, closedAt: null },
+        'createdAt',
+        [
+          { where: { sentAt: null }, dueAt: within('question') },
+          {
+            where: { sentAt: { $ne: null } },
+            dueAt: within('doctorAnswer'),
+            from: 'sentAt',
+          },
+        ],
+      ),
+      this.task(
+        'enquiries',
+        Enquiry,
+        waitsForCall(cairoDate(new Date())),
+        'createdAt',
+        // A call on a chosen day is on time for that whole day.
+        [
+          {
+            where: { callOn: null, topic: 'complaint' },
+            dueAt: within('complaint'),
+          },
+          {
+            where: { callOn: null, topic: { $ne: 'complaint' } },
+            dueAt: within('message'),
+          },
+        ],
+      ),
       this.task('interests', ServiceInterest, withStatus('new')),
       // The place has to answer these, and the team calls when it does not.
-      this.task('visits', Booking, placeTurn, 'askedAt'),
-      this.task('appointments', Appointment, placeTurn, 'askedAt'),
-      this.weakReviews(),
+      this.task('visits', Booking, placeTurn, 'askedAt', [
+        { dueAt: within('place') },
+      ]),
+      this.task('appointments', Appointment, placeTurn, 'askedAt', [
+        { dueAt: within('place') },
+      ]),
+      this.weakReviews(within('complaint')),
       this.oldPrices(),
     ];
   }
@@ -125,19 +187,21 @@ export class StaffTasksService {
       validTo: null,
       checkedAt: { $lt: freshSince() },
     });
-    return { key: 'prices', count: old.length, since: null };
+    return { key: 'prices', count: old.length, since: null, dueAt: null };
   }
 
   /** Unhappy patients that nobody has settled it with yet. */
-  private async weakReviews(): Promise<StaffTask> {
+  private async weakReviews(dueAt: (since: Date) => Date): Promise<StaffTask> {
+    const limits = [{ dueAt }];
     const found = await Promise.all([
-      this.task('reviews', Booking, weakReview, 'review.at'),
-      this.task('reviews', Appointment, weakReview, 'review.at'),
+      this.task('reviews', Booking, weakReview, 'review.at', limits),
+      this.task('reviews', Appointment, weakReview, 'review.at', limits),
     ]);
     return {
       key: 'reviews',
       count: found.reduce((sum, { count }) => sum + count, 0),
       since: found.flatMap(({ since }) => since ?? []).sort()[0] ?? null,
+      dueAt: found.flatMap((task) => task.dueAt ?? []).sort()[0] ?? null,
     };
   }
 
@@ -146,17 +210,41 @@ export class StaffTasksService {
     entity: new () => T,
     waiting: QueryFilter<T>,
     sinceField: string | null = 'createdAt',
+    limits: Limit<T>[] = [],
   ): Promise<StaffTask> {
     const model = this.model(entity);
     const count = await model.countDocuments(waiting);
-    if (sinceField === null) return { key, count, since: null };
-    const oldest = await model
-      .findOne(waiting)
-      .sort({ [sinceField]: 1 })
-      .select(sinceField)
+    if (sinceField === null || count === 0) {
+      return { key, count, since: null, dueAt: null };
+    }
+    const oldest = (where: QueryFilter<T>, field: string) =>
+      this.oldest(model, where, field);
+    const ends = await Promise.all(
+      limits.map(async ({ where = {}, dueAt, from = sinceField }) => {
+        const since = await oldest({ $and: [waiting, where] }, from);
+        return since ? dueAt(since).toISOString() : [];
+      }),
+    );
+    const since = await oldest(waiting, sinceField);
+    return {
+      key,
+      count,
+      since: since?.toISOString() ?? null,
+      dueAt: ends.flat().sort()[0] ?? null,
+    };
+  }
+
+  private async oldest<T>(
+    model: Model<T>,
+    where: QueryFilter<T>,
+    field: string,
+  ): Promise<Date | undefined> {
+    const row = await model
+      .findOne(where)
+      .sort({ [field]: 1 })
+      .select(field)
       .exec();
-    const since = oldest?.get(sinceField) as Date | undefined;
-    return { key, count, since: since?.toISOString() ?? null };
+    return row?.get(field) as Date | undefined;
   }
 
   private model<T>(entity: new () => T): Model<T> {

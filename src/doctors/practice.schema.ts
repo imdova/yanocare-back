@@ -15,7 +15,7 @@ export class WorkingHours {
   @Prop({ type: String, required: true })
   to: string;
 }
-const WorkingHoursSchema = SchemaFactory.createForClass(WorkingHours);
+export const WorkingHoursSchema = SchemaFactory.createForClass(WorkingHours);
 
 /** Whole piastres. Empty means the doctor does not offer that type here. */
 @Schema({ _id: false })

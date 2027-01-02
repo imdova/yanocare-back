@@ -1,3 +1,4 @@
+import { TeamRulesModule } from '../team-rules/team-rules.module.js';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AreasModule } from '../areas/areas.module.js';
@@ -18,6 +19,7 @@ import { OperationsController } from './operations.controller.js';
 
 @Module({
   imports: [
+    TeamRulesModule,
     AreasModule,
     AuditModule,
     FilesModule,

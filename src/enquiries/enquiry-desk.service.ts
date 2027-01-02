@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { AreasService } from '../areas/areas.service.js';
 import { UsersService, type Actor } from '../auth/users.service.js';
+import { TeamRulesService } from '../team-rules/team-rules.service.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { cairoDate, cairoInstant } from '../shared/cairo-date.js';
@@ -41,6 +42,8 @@ export interface EnquiryResponse {
   sentAt: string;
   /** When the next call started to wait. */
   since: string;
+  /** When that call is late. Null while none is due. */
+  dueAt: string | null;
   /** YYYY-MM-DD */
   callOn: string | null;
   /** The day to call again has come. */
@@ -63,6 +66,7 @@ export class EnquiryDeskService {
     @InjectModel(Enquiry.name) private readonly enquiries: Model<Enquiry>,
     private readonly areas: AreasService,
     private readonly users: UsersService,
+    private readonly rules: TeamRulesService,
   ) {}
 
   /** Complaints first, then the longest wait. Finished ones show the newest. */
@@ -143,8 +147,9 @@ export class EnquiryDeskService {
     rows: EnquiryDocument[],
     today: string,
   ): Promise<EnquiryResponse[]> {
-    const [areas, patients, actors] = await Promise.all([
+    const [areas, deadline, patients, actors] = await Promise.all([
       this.areas.namesById(),
+      this.rules.deadlines(),
       this.users.patientIdsOf(rows.map(({ mobile }) => mobile)),
       this.users.actorsOf(
         rows.flatMap(({ events }) =>
@@ -156,7 +161,13 @@ export class EnquiryDeskService {
       const { callOn, answeredAt, placeName, placeType } = row;
       const isDue = !answeredAt && callOn !== undefined && callOn <= today;
       const reopened = row.events.findLast(({ kind }) => kind === 'reopened');
-      const waitsFrom = reopened?.at ?? row.createdAt;
+      const since = isDue
+        ? cairoInstant(callOn, '00:00')
+        : (reopened?.at ?? row.createdAt);
+      // A complaint cannot wait for tomorrow.
+      const kind =
+        row.topic === 'complaint' && !isDue ? 'complaint' : 'message';
+      const isOpen = !answeredAt && (isDue || !callOn);
       return {
         id: row._id.toString(),
         kind: row.kind,
@@ -174,10 +185,8 @@ export class EnquiryDeskService {
               }
             : null,
         sentAt: row.createdAt.toISOString(),
-        since: (isDue
-          ? cairoInstant(callOn, '00:00')
-          : waitsFrom
-        ).toISOString(),
+        since: since.toISOString(),
+        dueAt: isOpen ? deadline(kind, since).toISOString() : null,
         callOn: callOn ?? null,
         isDue,
         answeredAt: answeredAt?.toISOString() ?? null,

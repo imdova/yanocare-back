@@ -1,3 +1,4 @@
+import { TeamRulesModule } from '../team-rules/team-rules.module.js';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AreasModule } from '../areas/areas.module.js';
@@ -12,6 +13,7 @@ import { Enquiry, EnquirySchema } from './enquiry.schema.js';
 
 @Module({
   imports: [
+    TeamRulesModule,
     AreasModule,
     AuthModule,
     MongooseModule.forFeature([{ name: Enquiry.name, schema: EnquirySchema }]),

@@ -1,3 +1,4 @@
+import { TeamRulesModule } from '../team-rules/team-rules.module.js';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AreasModule } from '../areas/areas.module.js';
@@ -15,6 +16,7 @@ import { WrittenQuotesService } from './written-quotes.service.js';
 
 @Module({
   imports: [
+    TeamRulesModule,
     AreasModule,
     AuditModule,
     AuthModule,

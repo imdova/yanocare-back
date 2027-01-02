@@ -21,23 +21,26 @@ export const saveDoctorSchema = z.strictObject({
 });
 export type SaveDoctor = z.infer<typeof saveDoctorSchema>;
 
+/** The stretches of work in a week, by the clock in Cairo. */
+export const workingHoursSchema = z
+  .array(
+    z
+      .strictObject({
+        day: z.int().min(0).max(6),
+        from: clock,
+        to: clock,
+      })
+      .refine(({ from, to }) => from < to, { path: ['to'] }),
+  )
+  .max(21);
+
 /** What the clinic itself may change. */
 export const saveScheduleSchema = z
   .strictObject({
     fees: z.strictObject({ clinic: fee, call: fee, home: fee }),
     followUpDays: z.int().min(0).max(90),
     insurers: z.array(z.string().trim().min(2).max(60)).max(40),
-    hours: z
-      .array(
-        z
-          .strictObject({
-            day: z.int().min(0).max(6),
-            from: clock,
-            to: clock,
-          })
-          .refine(({ from, to }) => from < to, { path: ['to'] }),
-      )
-      .max(21),
+    hours: workingHoursSchema,
     minutesPerVisit: z.int().min(5).max(120),
     daysOff: z.array(z.iso.date()).max(120),
     homeAreas: z.array(slugSchema).max(60),

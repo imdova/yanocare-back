@@ -25,6 +25,10 @@ import {
   type OffersResponse,
 } from '../offers/offers.response.js';
 import { OffersService } from '../offers/offers.service.js';
+import {
+  TeamRulesService,
+  type Deadline,
+} from '../team-rules/team-rules.service.js';
 import { dueAtOf, nextStepOf, type NextStep } from './next-step.js';
 import {
   queueGroups,
@@ -73,6 +77,7 @@ interface RowContext {
   me: Types.ObjectId;
   /** Requests where the patient has to answer a new time. */
   patientDecides: Set<string>;
+  deadline: Deadline;
 }
 
 export interface QueueResponse {
@@ -112,6 +117,7 @@ export class RequestQueueService {
     private readonly files: PrivateFiles,
     private readonly audit: AuditService,
     private readonly team: RequestTeamService,
+    private readonly rules: TeamRulesService,
   ) {}
 
   /** Open work shows the closest deadline first. Finished work shows the newest. */
@@ -131,16 +137,17 @@ export class RequestQueueService {
       },
     }[owner];
     const isDone = group === 'done';
-    const [requests, counts, areas] = await Promise.all([
+    const [requests, counts, areas, deadline] = await Promise.all([
       this.requests.listByStatus(statusesOf[group], isDone ? -1 : 1, ofOwner),
       this.requests.countByStatus(),
       this.areas.namesById(),
+      this.rules.deadlines(),
     ]);
     const patientDecides = await this.bookings.withNewTime(
       requests.map(({ _id }) => _id),
     );
     const rows = requests.map((request) =>
-      toRow(request, { areas, team, me, patientDecides }),
+      toRow(request, { areas, team, me, patientDecides, deadline }),
     );
     const count = (name: QueueGroup) =>
       statusesOf[name].reduce((sum, s) => sum + (counts.get(s) ?? 0), 0);
@@ -168,6 +175,7 @@ export class RequestQueueService {
       areas,
       team,
       patientDecides,
+      deadline,
     ] = await Promise.all([
       this.requests.contacts([request._id]),
       this.users.mobileOf(request.userId),
@@ -178,11 +186,12 @@ export class RequestQueueService {
       this.areas.namesById(),
       this.teamNames(),
       this.bookings.withNewTime([request._id]),
+      this.rules.deadlines(),
     ]);
     const name = contacts.get(request._id.toString())?.name ?? '';
     const homeAddress = request.homeAddress ?? null;
     return {
-      ...toRow(request, { areas, team, me, patientDecides }),
+      ...toRow(request, { areas, team, me, patientDecides, deadline }),
       createdAt: request.createdAt.toISOString(),
       patient: { id: request.userId.toString(), name, mobile },
       preferredDate: request.preferredDate ?? null,
@@ -269,7 +278,7 @@ export class RequestQueueService {
 
 function toRow(
   request: LabScanRequestDocument,
-  { areas, team, me, patientDecides }: RowContext,
+  { areas, team, me, patientDecides, deadline }: RowContext,
 ): QueueRow {
   const id = request.ownerUserId?.toString() ?? '';
   const name = team.get(id);
@@ -285,7 +294,7 @@ function toRow(
       { status, items: request.items },
       patientDecides.has(request._id.toString()),
     ),
-    dueAt: dueAtOf(request)?.toISOString() ?? null,
+    dueAt: dueAtOf(request, deadline)?.toISOString() ?? null,
     owner: name === undefined ? null : { id, name, isMe: id === me.toString() },
   };
 }

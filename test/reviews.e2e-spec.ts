@@ -52,6 +52,7 @@ describe('Reviews (e2e)', () => {
     expect(await weakTask()).toMatchObject({
       count: 1,
       since: expect.any(String),
+      dueAt: expect.any(String),
     });
     const list = await get('');
     expect(list).toMatchObject({ counts: { weak: 1, all: 2 }, total: 1 });

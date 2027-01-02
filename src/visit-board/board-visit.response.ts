@@ -5,6 +5,7 @@ import type { VisitType } from '../doctors/specialties.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import type { Branch } from '../providers/branch.schema.js';
 import type { Provider } from '../providers/provider.schema.js';
+import type { Deadline } from '../team-rules/team-rules.service.js';
 import { visitTotal } from '../visits/visit-total.js';
 
 export type WithDates<T> = T & { createdAt: Date; updatedAt: Date };
@@ -28,13 +29,18 @@ export interface BoardVisit {
   arrivedAt: string | null;
   /** Since when someone owes an answer, or when it last changed. */
   since: string;
+  /** When that answer is late. Null when nobody owes one. */
+  dueAt: string | null;
   /** Whole piastres. */
   total: number;
 }
 
 const iso = (date?: Date | null) => date?.toISOString() ?? null;
 
-export function fromBooking(booking: WithDates<Booking>): BoardVisit {
+export function fromBooking(
+  booking: WithDates<Booking>,
+  deadline: Deadline,
+): BoardVisit {
   const { visit } = booking;
   return {
     code: booking.code,
@@ -49,14 +55,15 @@ export function fromBooking(booking: WithDates<Booking>): BoardVisit {
     requestedDate: booking.requestedDate ?? null,
     proposedSlotAt: iso(booking.proposedSlotAt),
     arrivedAt: iso(booking.arrivedAt),
-    since: sinceOf(booking),
+    ...waitOf(booking, deadline),
     total: visitTotal(visit),
   };
 }
 
 export function fromAppointment(
   row: WithDates<Appointment>,
-  place?: { branch: Branch; provider?: Provider },
+  place: { branch: Branch; provider?: Provider } | undefined,
+  deadline: Deadline,
 ): BoardVisit {
   const { branch, provider } = place ?? {};
   return {
@@ -72,15 +79,22 @@ export function fromAppointment(
     requestedDate: null,
     proposedSlotAt: iso(row.proposedSlotAt),
     arrivedAt: iso(row.arrivedAt),
-    since: sinceOf(row),
+    ...waitOf(row, deadline),
     total: row.fee,
   };
 }
 
 /** The place owes an answer since it was asked. The patient, since the last change. */
-function sinceOf(
+function waitOf(
   row: WithDates<Pick<Booking, 'status' | 'proposedSlotAt' | 'askedAt'>>,
-): string {
-  const isPlaceTurn = row.status === 'awaiting' && !row.proposedSlotAt;
-  return (isPlaceTurn ? row.askedAt : row.updatedAt).toISOString();
+  deadline: Deadline,
+): Pick<BoardVisit, 'since' | 'dueAt'> {
+  const isWaiting = row.status === 'awaiting';
+  const isPlaceTurn = isWaiting && !row.proposedSlotAt;
+  const since = isPlaceTurn ? row.askedAt : row.updatedAt;
+  const dueAt = deadline(isPlaceTurn ? 'place' : 'patientAnswer', since);
+  return {
+    since: since.toISOString(),
+    dueAt: isWaiting ? dueAt.toISOString() : null,
+  };
 }

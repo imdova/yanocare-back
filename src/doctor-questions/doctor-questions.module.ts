@@ -1,3 +1,4 @@
+import { TeamRulesModule } from '../team-rules/team-rules.module.js';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module.js';
@@ -21,6 +22,7 @@ import { DoctorQuestionsService } from './doctor-questions.service.js';
 
 @Module({
   imports: [
+    TeamRulesModule,
     AuthModule,
     CareServicesModule,
     DoctorsModule,

@@ -22,10 +22,13 @@ describe('what a request needs next', () => {
   });
 
   it('gives each step its time, unless the team chose another', () => {
+    const late = new Date('2027-01-02T11:30:00Z');
+    const deadline = vi.fn(() => late);
     const request = { status: 'submitted' as const, statusSince, items };
-    expect(dueAtOf(request)).toEqual(new Date('2027-01-02T11:30:00Z'));
+    expect(dueAtOf(request, deadline)).toEqual(late);
+    expect(deadline).toHaveBeenCalledWith('request', statusSince);
     const dueAt = new Date('2027-01-03T09:00:00Z');
-    expect(dueAtOf({ ...request, dueAt })).toBe(dueAt);
-    expect(dueAtOf({ ...request, status: 'completed' })).toBeNull();
+    expect(dueAtOf({ ...request, dueAt }, deadline)).toBe(dueAt);
+    expect(dueAtOf({ ...request, status: 'completed' }, deadline)).toBeNull();
   });
 });
