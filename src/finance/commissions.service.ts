@@ -134,19 +134,33 @@ export class CommissionsService {
     });
   }
 
-  /** Visits completed from `from` up to, but not including, `to`. */
-  listLines(from: Date, to: Date): Promise<CommissionLineDocument[]> {
-    return this.lines
-      .find({ completedAt: { $gte: from, $lt: to } })
-      .sort({ completedAt: 1 })
-      .exec();
+  /** By booking. */
+  async linesOf(
+    bookingIds: Types.ObjectId[],
+  ): Promise<Map<string, CommissionLineDocument>> {
+    const lines = await this.lines.find({ bookingId: { $in: bookingIds } });
+    return new Map(lines.map((line) => [line.bookingId.toString(), line]));
   }
 
-  async ratesToday(): Promise<Map<string, number>> {
-    const contracts = await this.contracts.find({ validTo: null });
-    return new Map(
-      contracts.map(({ providerId, rate }) => [providerId.toString(), rate]),
-    );
+  /** In force at that moment. Before any contract, the first one counts. */
+  async rateAt(
+    providerId: Types.ObjectId,
+    at: Date,
+    session: ClientSession | null = null,
+  ): Promise<number | null> {
+    const contract =
+      (await this.contracts
+        .findOne({
+          providerId,
+          validFrom: { $lte: at },
+          $or: [{ validTo: null }, { validTo: { $gt: at } }],
+        })
+        .session(session)) ??
+      (await this.contracts
+        .findOne({ providerId })
+        .sort({ validFrom: 1 })
+        .session(session));
+    return contract?.rate ?? null;
   }
 
   /** From now on. Visits that had no contract yet take this first rate. */
@@ -210,20 +224,7 @@ export class CommissionsService {
     const [place] = await this.providers.listBranches({ _id: line.branchId });
     if (!place) throw new ApiException('branch_not_found');
     const providerId = place.provider._id;
-    const contract =
-      (await this.contracts
-        .findOne({
-          providerId,
-          validFrom: { $lte: acceptedAt },
-          $or: [{ validTo: null }, { validTo: { $gt: acceptedAt } }],
-        })
-        .session(session)) ??
-      // Accepted before any contract: the first one counts.
-      (await this.contracts
-        .findOne({ providerId })
-        .sort({ validFrom: 1 })
-        .session(session));
-    const rate = contract?.rate ?? null;
+    const rate = await this.rateAt(providerId, acceptedAt, session);
     await this.lines.create(
       [
         {
