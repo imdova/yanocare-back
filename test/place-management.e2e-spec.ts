@@ -78,6 +78,7 @@ describe('Managers of places (e2e)', () => {
     await call('put', `/place/branches/${clinic.unverified}/visits`, {
       hours,
       homeCollectionFee: null,
+      insurers: [],
     });
     expect(await test.model(BranchPrice).countDocuments()).toBe(0);
   });
@@ -146,13 +147,18 @@ describe('Managers of places (e2e)', () => {
         .call(cookie, 'put', `/place/branches/${branchId}/visits`, {
           hours,
           homeCollectionFee: 5_000,
+          insurers: ['تأمين تجريبي', 'تامين تجريبي'],
         })
         .expect(204);
     await set(manager.cookie, clinic.lab);
     expect((await mine()).branches[0]).toMatchObject({
       hours,
       homeCollectionFee: 5_000,
+      // Two spellings of one company are kept once.
+      insurers: ['تأمين تجريبي'],
     });
+    const open = await test.http().get('/api/v1/insurers').expect(200);
+    expect(open.body.places).toEqual(['تأمين تجريبي']);
     const scans = await clinic.addStaff('place_manager', [clinic.scans]);
     await set(scans.cookie, clinic.scans);
     const branch = await test.model(Branch).findById(clinic.scans).orFail();

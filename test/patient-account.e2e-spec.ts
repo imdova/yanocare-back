@@ -34,7 +34,7 @@ describe('A patient’s own account (e2e)', () => {
         'order',
         JSON.stringify({
           submissionId: randomUUID(),
-          patient: { relation: 'family', name: 'والدتي' },
+          patient: { relation: 'family', name: 'والدتي', isMinor: false },
           area: 'maadi',
           items: [{ name: 'كونكور 5', quantity: 1 }],
           address: 'شارع 9، عمارة 12',

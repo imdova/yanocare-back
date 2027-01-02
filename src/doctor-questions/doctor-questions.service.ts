@@ -9,7 +9,7 @@ import { DoctorsService } from '../doctors/doctors.service.js';
 import { specialties, type SpecialtySlug } from '../doctors/specialties.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
-import { healthConsentVersions } from '../lab-scan-requests/lab-scan-requests.schemas.js';
+import { healthConsentVersions } from '../lab-scan-requests/health-consent.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
 import { PatientNotifier } from '../notifications/patient-notifier.js';
 import { PersonalData } from '../personal-data/personal-data.js';

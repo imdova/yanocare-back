@@ -7,6 +7,7 @@ import { UsersService } from '../auth/users.service.js';
 import { BookingsRepository } from '../bookings/bookings.repository.js';
 import { DoctorQuestion } from '../doctor-questions/doctor-question.schema.js';
 import { Dispute, type DisputeReason } from '../finance/dispute.schema.js';
+import { isGuardianConsent } from '../lab-scan-requests/health-consent.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
@@ -49,7 +50,8 @@ export interface PatientFile {
     person: string | null;
   })[];
   /** The newest answer about using health data. */
-  consent: { given: boolean; at: string } | null;
+  /** The last one. `asGuardian` when it was for someone under 18. */
+  consent: { given: boolean; at: string; asGuardian: boolean } | null;
   reviews: {
     code: string;
     place: LocalizedText;
@@ -128,7 +130,11 @@ export class PatientFilesService {
       people: people.map(({ name, relation }) => ({ name, relation })),
       items,
       consent: consent
-        ? { given: !consent.withdrawn, at: consent.givenAt.toISOString() }
+        ? {
+            given: !consent.withdrawn,
+            at: consent.givenAt.toISOString(),
+            asGuardian: isGuardianConsent(consent.textVersion),
+          }
         : null,
       ...reviews,
       views: actor.roles.includes('admin') ? await this.viewsOf(id) : null,

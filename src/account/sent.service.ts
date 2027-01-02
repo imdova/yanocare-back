@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Types } from 'mongoose';
 import { BookingsRepository } from '../bookings/bookings.repository.js';
 import { BookingsService } from '../bookings/bookings.service.js';
+import { isGuardianConsent } from '../lab-scan-requests/health-consent.js';
 import { ApiException } from '../infrastructure/http/api-error.js';
 import type { LabScanRequestDocument } from '../lab-scan-requests/lab-scan-request.schema.js';
 import { PatientRecords } from '../lab-scan-requests/patient-records.js';
@@ -25,6 +26,8 @@ export interface ConsentResponse {
   kind: SentKind | null;
   reference: string | null;
   givenAt: string;
+  /** Given for someone under 18. */
+  asGuardian: boolean;
   withdrawnAt: string | null;
 }
 
@@ -60,7 +63,7 @@ export class SentService {
     );
     return health
       .filter(({ withdrawn }) => !withdrawn)
-      .map(({ requestId, givenAt }) => {
+      .map(({ requestId, givenAt, textVersion }) => {
         const id = requestId.toString();
         const thing = about.get(id);
         return {
@@ -68,6 +71,7 @@ export class SentService {
           kind: thing?.kind ?? null,
           reference: thing?.reference ?? null,
           givenAt: givenAt.toISOString(),
+          asGuardian: isGuardianConsent(textVersion),
           withdrawnAt: withdrawals.get(id)?.toISOString() ?? null,
         };
       });

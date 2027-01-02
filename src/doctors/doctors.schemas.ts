@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { insurersSchema } from '../insurers/insurer-names.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import { doctorRanks, genders } from './doctor.schema.js';
 import { specialtySlugs } from './specialties.js';
@@ -39,7 +40,7 @@ export const saveScheduleSchema = z
   .strictObject({
     fees: z.strictObject({ clinic: fee, call: fee, home: fee }),
     followUpDays: z.int().min(0).max(90),
-    insurers: z.array(z.string().trim().min(2).max(60)).max(40),
+    insurers: insurersSchema,
     hours: workingHoursSchema,
     minutesPerVisit: z.int().min(5).max(120),
     daysOff: z.array(z.iso.date()).max(120),

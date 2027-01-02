@@ -23,6 +23,7 @@ import { PatientFilesModule } from './patient-files/patient-files.module.js';
 import { DoctorFilesModule } from './doctor-files/doctor-files.module.js';
 import { PlaceFilesModule } from './place-files/place-files.module.js';
 import { PlaceManagementModule } from './place-management/place-management.module.js';
+import { InsurersModule } from './insurers/insurers.module.js';
 import { PlacesModule } from './places/places.module.js';
 import { MedicineOrdersModule } from './medicine-orders/medicine-orders.module.js';
 import { PricesModule } from './prices/prices.module.js';
@@ -56,6 +57,7 @@ import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
     EnquiriesModule,
     PricesModule,
     PlacesModule,
+    InsurersModule,
     PatientFilesModule,
     DoctorFilesModule,
     PlaceFilesModule,

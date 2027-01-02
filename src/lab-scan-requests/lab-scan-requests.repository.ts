@@ -15,13 +15,18 @@ import {
   LabScanRequest,
   type LabScanRequestDocument,
 } from './lab-scan-request.schema.js';
-import { Patient } from './patient.schema.js';
+import type { Patient } from './patient.schema.js';
 import type { RequestStatus } from './request-status.js';
 import { StatusEvent } from './status-event.schema.js';
 
 export type PatientContacts = Map<
   string,
-  { name: string; userId: Types.ObjectId; homeAddress: string | null }
+  {
+    name: string;
+    userId: Types.ObjectId;
+    homeAddress: string | null;
+    isMinor: boolean;
+  }
 >;
 
 export interface NewLabScanRequest {
@@ -50,7 +55,6 @@ export class LabScanRequestsRepository {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel(LabScanRequest.name)
     private readonly requests: Model<LabScanRequest>,
-    @InjectModel(Patient.name) private readonly patients: Model<Patient>,
     private readonly records: PatientRecords,
     @InjectModel(Attachment.name)
     private readonly attachments: Model<Attachment>,
@@ -120,10 +124,10 @@ export class LabScanRequestsRepository {
   /** Who each visit is for, and where, by request id. */
   async contacts(requestIds: Types.ObjectId[]): Promise<PatientContacts> {
     const requests = await this.requests.find({ _id: { $in: requestIds } });
-    const patients = await this.patients.find({
-      _id: { $in: requests.map((r) => r.patientId) },
-    });
-    const names = new Map(patients.map((p) => [p._id.toString(), p.name]));
+    const [names, minors] = await Promise.all([
+      this.records.namesOf(requests.map((r) => r.patientId)),
+      this.records.forMinors(requestIds),
+    ]);
     return new Map(
       requests.map((r) => [
         r._id.toString(),
@@ -131,6 +135,7 @@ export class LabScanRequestsRepository {
           name: names.get(r.patientId.toString()) ?? '',
           userId: r.userId,
           homeAddress: r.homeAddress ?? null,
+          isMinor: minors.has(r._id.toString()),
         },
       ]),
     );

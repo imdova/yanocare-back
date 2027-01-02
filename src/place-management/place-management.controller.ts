@@ -54,7 +54,9 @@ export class PlaceManagementController {
 
   @Put('branches/:branchId/visits')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Opening hours, and the home visit fee of a lab' })
+  @ApiOperation({
+    summary: 'Opening hours, insurance, and the home visit fee of a lab',
+  })
   async setVisits(
     @CurrentUser() manager: UserDocument,
     @BranchId() branchId: string,

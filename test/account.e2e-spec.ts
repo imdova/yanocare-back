@@ -56,7 +56,7 @@ describe('Account, catalogue and settings (e2e)', () => {
 
   it('deletes an account, its names and its files', async () => {
     const { cookie, mobile, reference } = await clinic.newRequest(
-      { patient: { relation: 'family', name: 'اسم يتمسح' } },
+      { patient: { relation: 'family', name: 'اسم يتمسح', isMinor: false } },
       [photo],
     );
     await clinic.call(cookie, 'post', '/account/delete').expect(204);

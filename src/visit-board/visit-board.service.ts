@@ -42,7 +42,7 @@ export interface Board {
 }
 
 export interface VisitDetails extends BoardVisit {
-  patient: { name: string; mobile: string };
+  patient: { name: string; mobile: string; isMinor: boolean };
   homeAddress: string | null;
   /** Empty for a doctor, where the price is one fee. */
   lines: VisitResponse['lines'];
@@ -137,7 +137,11 @@ export class VisitBoardService {
     const { lines, homeCollectionFee } = toVisitResponse(booking.visit);
     return {
       ...fromBooking(booking, await this.rules.deadlines()),
-      patient: await this.patientOf(booking.userId, request?.patientId),
+      patient: await this.patientOf(
+        booking.requestId,
+        booking.userId,
+        request?.patientId,
+      ),
       homeAddress:
         homeCollectionFee === null ? null : (request?.homeAddress ?? null),
       lines,
@@ -159,7 +163,7 @@ export class VisitBoardService {
         places.get(row.branchId.toString()),
         await this.rules.deadlines(),
       ),
-      patient: await this.patientOf(row.userId, row.patientId),
+      patient: await this.patientOf(row._id, row.userId, row.patientId),
       homeAddress: row.homeAddress ?? null,
       lines: [],
       homeCollectionFee: null,
@@ -170,16 +174,19 @@ export class VisitBoardService {
   }
 
   private async patientOf(
+    sentId: Types.ObjectId,
     userId: Types.ObjectId,
     patientId?: Types.ObjectId,
   ): Promise<VisitDetails['patient']> {
-    const [names, mobiles] = await Promise.all([
+    const [minors, names, mobiles] = await Promise.all([
+      this.records.forMinors([sentId]),
       this.records.namesOf(patientId ? [patientId] : []),
       this.users.mobilesOf([userId]),
     ]);
     return {
       name: names.get(String(patientId)) ?? '',
       mobile: mobiles.get(userId.toString()) ?? '',
+      isMinor: minors.has(sentId.toString()),
     };
   }
 

@@ -61,6 +61,7 @@ export interface PlaceBranch {
   hours: OpeningHours | null;
   /** Whole piastres. */
   homeCollectionFee: number | null;
+  insurers: string[];
   /** Labs and scan centres only. */
   prices: { count: number; checkedAt: Date } | null;
   /** Clinics only. */
@@ -306,6 +307,7 @@ function toBranch(branch: BranchDocument, facts: Facts): PlaceBranch {
     state: stateOf(branch),
     hours: branch.hours ?? null,
     homeCollectionFee: branch.homeCollectionFee ?? null,
+    insurers: branch.insurers,
     prices: facts.prices.get(id) ?? null,
     doctorCount: facts.doctors.get(id) ?? 0,
   };

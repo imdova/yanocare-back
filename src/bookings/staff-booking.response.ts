@@ -16,6 +16,8 @@ export interface StaffBookingResponse extends VisitResponse {
   requestedDate: string | null;
   proposedSlotAt: string | null;
   arrivedAt: string | null;
+  /** Under 18, and sent by the guardian. Says nothing about who it is. */
+  isMinor: boolean;
   /** The place learns the name only after it confirms. */
   patientName: string | null;
   /** For a sample taken at home, after the place confirms. */
@@ -30,6 +32,7 @@ export interface PatientDetails {
   name: string;
   mobile: string;
   homeAddress: string | null;
+  isMinor: boolean;
 }
 
 export function toStaffBookingResponse(
@@ -49,6 +52,7 @@ export function toStaffBookingResponse(
     requestedDate: booking.requestedDate ?? null,
     proposedSlotAt: booking.proposedSlotAt?.toISOString() ?? null,
     arrivedAt: booking.arrivedAt?.toISOString() ?? null,
+    isMinor: patient?.isMinor ?? false,
     patientName: known?.name ?? null,
     homeVisit:
       isAtHome && known?.homeAddress

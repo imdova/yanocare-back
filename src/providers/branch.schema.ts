@@ -54,6 +54,10 @@ export class Branch {
   @Prop({ type: Number, min: 0, validate: Number.isInteger })
   homeCollectionFee?: number;
 
+  /** Companies it accepts. The prices on the platform are without insurance. */
+  @Prop({ type: [String], required: true, default: [] })
+  insurers: string[];
+
   /** Set by an administrator after checking the licence. Needed before any offer. */
   @Prop({ type: Boolean, required: true, default: false })
   verified: boolean;

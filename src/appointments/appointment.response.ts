@@ -32,6 +32,8 @@ export interface AppointmentResponse extends AppointmentFacts {
 export interface ClinicAppointmentResponse extends AppointmentFacts {
   askedAt: string;
   arrivedAt: string | null;
+  /** Under 18, and booked by the guardian. Says nothing about who it is. */
+  isMinor: boolean;
   /** The clinic learns who it is only after it agrees. */
   patient: {
     name: string;
@@ -90,13 +92,14 @@ export function toAppointmentResponse(
 export function toClinicResponse(
   row: AppointmentDocument,
   place: FullPractice | undefined,
-  who: { name: string; mobile: string },
+  { isMinor, ...who }: { name: string; mobile: string; isMinor: boolean },
 ): ClinicAppointmentResponse {
   const isKnown = ['confirmed', 'completed', 'no_show'].includes(row.status);
   return {
     ...toFacts(row, place),
     askedAt: row.askedAt.toISOString(),
     arrivedAt: row.arrivedAt?.toISOString() ?? null,
+    isMinor,
     patient: isKnown
       ? {
           ...who,
