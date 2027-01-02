@@ -102,7 +102,10 @@ export class StaffTasksService {
         waitsForTeam(cairoDate(new Date())),
         'statusSince',
       ),
-      this.task('questions', DoctorQuestion, { answerId: { $exists: false } }),
+      this.task('questions', DoctorQuestion, {
+        answerId: null,
+        closedAt: null,
+      }),
       this.task('enquiries', Enquiry, { answeredAt: null }),
       this.task('interests', ServiceInterest, withStatus('new')),
       // The place has to answer these, and the team calls when it does not.

@@ -143,9 +143,9 @@ export function fromQuestion(row: DoctorQuestion): PatientItem {
     ...nothing,
     kind: 'question',
     reference: null,
-    status: row.answerId ? 'answered' : 'waiting',
+    status: row.closedAt ? 'closed' : row.answerId ? 'answered' : 'waiting',
     at: row.createdAt,
     patientId: null,
-    nextStep: row.answerId ? null : 'answer_question',
+    nextStep: row.answerId || row.closedAt ? null : 'answer_question',
   };
 }

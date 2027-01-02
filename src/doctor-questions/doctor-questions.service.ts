@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types, type Model } from 'mongoose';
@@ -20,11 +21,12 @@ import {
   DoctorQuestion,
   type AgeGroup,
   type DoctorQuestionDocument,
+  type QuestionCloseReason,
+  type QuestionEventKind,
 } from './doctor-question.schema.js';
 import type {
   AnswerQuestion,
   AskQuestion,
-  QuestionList,
   SearchAnswers,
 } from './doctor-questions.schemas.js';
 
@@ -50,6 +52,8 @@ export interface QuestionResponse {
   language: 'ar' | 'en';
   askedAt: string;
   answer: AnswerResponse | null;
+  /** Set when nobody will answer it. */
+  closeReason: QuestionCloseReason | null;
 }
 
 @Injectable()
@@ -70,10 +74,7 @@ export class DoctorQuestionsService implements OnModuleInit {
     this.personalData.add({
       name: 'doctorQuestions',
       export: (userId) => this.listForPatient(userId),
-      // A public answer holds the team's own words, and no link to the patient.
-      erase: async (userId) => {
-        await this.questions.deleteMany({ userId });
-      },
+      erase: (userId) => this.erase(userId),
     });
   }
 
@@ -130,28 +131,35 @@ export class DoctorQuestionsService implements OnModuleInit {
     );
   }
 
-  /** For staff. Nothing here says who asked. */
-  async listForStaff(list: QuestionList): Promise<QuestionResponse[]> {
-    const isWaiting = list === 'waiting';
-    return this.toQuestions(
-      await this.questions
-        .find({ answerId: { $exists: !isWaiting } })
-        .sort({ createdAt: isWaiting ? 1 : -1 })
-        .limit(100),
+  /** The team sent it to this doctor, outside the platform. */
+  async send(
+    actorUserId: Types.ObjectId,
+    id: string,
+    slug: string,
+  ): Promise<void> {
+    const { _id: doctorId } = await this.requireVerified(slug);
+    const at = new Date();
+    const sent = await this.questions.findOneAndUpdate(
+      { _id: id, answerId: null, closedAt: null },
+      {
+        $set: { doctorId, sentAt: at },
+        $push: { events: { kind: 'sent', actorUserId, at, doctorId } },
+      },
     );
+    if (!sent) await this.refuse(id);
   }
 
   /** Answering again corrects the earlier answer, with a new review date. */
-  async answer(id: string, input: AnswerQuestion): Promise<void> {
-    const question = await this.questions.findById(id);
-    if (!question) throw new ApiException('not_found');
-    const [doctor] = await this.doctors.listDoctors({
-      slug: input.doctor,
-      verified: true,
-    });
-    if (!doctor) throw new ApiException('doctor_not_found');
+  async answer(
+    actorUserId: Types.ObjectId,
+    id: string,
+    input: AnswerQuestion,
+  ): Promise<void> {
+    const question = await this.requireOpen(id);
+    const { _id: doctorId } = await this.requireVerified(input.doctor);
+    const earlier =
+      question.answerId && (await this.answers.findById(question.answerId));
 
-    const isFirst = !question.answerId;
     question.answerId ??= new Types.ObjectId();
     await this.answers.updateOne(
       { _id: question.answerId },
@@ -160,27 +168,110 @@ export class DoctorQuestionsService implements OnModuleInit {
         language: question.locale,
         question: input.question,
         answer: input.answer,
-        doctorId: doctor._id,
+        doctorId,
         reviewedAt: new Date(),
         isPublic: input.isPublic,
         searchText: normalizeSearchText(`${input.question} ${input.answer}`),
       },
       { upsert: true },
     );
+    question.doctorId = doctorId;
+    question.events.push({
+      kind: changeOf(earlier?.isPublic, input.isPublic),
+      actorUserId,
+      at: new Date(),
+      doctorId,
+    });
     await question.save();
-    if (isFirst) {
-      await this.notifier.tell(
-        {
-          userId: question.userId,
-          locale: question.locale,
-          path: '/account/questions',
-        },
-        'question_answered',
-      );
+    if (!earlier) await this.tell(question, 'question_answered');
+  }
+
+  /** The patient who asked still reads it. */
+  async unpublish(actorUserId: Types.ObjectId, id: string): Promise<void> {
+    const question = await this.requireOpen(id);
+    const hidden = await this.answers.updateOne(
+      { _id: question.answerId, isPublic: true },
+      { isPublic: false },
+    );
+    if (hidden.matchedCount === 0) throw new ApiException('request_changed');
+    question.events.push({ kind: 'unpublished', actorUserId, at: new Date() });
+    await question.save();
+  }
+
+  /** Nobody will answer it. The patient reads why, and what to do instead. */
+  async close(
+    actorUserId: Types.ObjectId,
+    id: string,
+    closeReason: QuestionCloseReason,
+  ): Promise<void> {
+    const at = new Date();
+    const closed = await this.questions.findOneAndUpdate(
+      { _id: id, answerId: null, closedAt: null },
+      {
+        $set: { closeReason, closedAt: at },
+        $push: { events: { kind: 'closed', actorUserId, at } },
+      },
+      { runValidators: true },
+    );
+    if (!closed) return this.refuse(id);
+    await this.tell(closed, 'closed');
+  }
+
+  private async tell(
+    { userId, locale }: DoctorQuestion,
+    message: 'question_answered' | 'closed',
+  ): Promise<void> {
+    if (!userId) return;
+    await this.notifier.tell(
+      { userId, locale, path: '/account/questions' },
+      message,
+    );
+  }
+
+  private async requireVerified(slug: string): Promise<DoctorDocument> {
+    const [doctor] = await this.doctors.listDoctors({ slug, verified: true });
+    if (!doctor) throw new ApiException('doctor_not_found');
+    return doctor;
+  }
+
+  private async requireOpen(id: string): Promise<DoctorQuestionDocument> {
+    const question = await this.questions.findById(id);
+    if (!question) throw new ApiException('not_found');
+    if (question.closedAt) throw new ApiException('request_changed');
+    return question;
+  }
+
+  /** Says whether it is missing, or someone else was faster. */
+  private async refuse(id: string): Promise<never> {
+    const exists = await this.questions.exists({ _id: id });
+    throw new ApiException(exists ? 'request_changed' : 'not_found');
+  }
+
+  /**
+   * A public answer holds the team's own words, so it stays, with nothing
+   * that leads back to the patient. Everything else goes.
+   */
+  private async erase(userId: Types.ObjectId): Promise<void> {
+    for (const question of await this.questions.find({ userId })) {
+      const shared = await this.answers.findOne({
+        _id: question.answerId,
+        isPublic: true,
+      });
+      if (shared) {
+        question.set({
+          userId: undefined,
+          submissionId: randomUUID(),
+          text: shared.question,
+        });
+        await question.save();
+        continue;
+      }
+      await this.answers.deleteOne({ _id: question.answerId });
+      await question.deleteOne();
     }
   }
 
-  private async toQuestions(
+  async toQuestions(
     rows: DoctorQuestionDocument[],
   ): Promise<QuestionResponse[]> {
     const answers = await this.toAnswers(
@@ -197,12 +288,11 @@ export class DoctorQuestionsService implements OnModuleInit {
       language: row.locale,
       askedAt: row.createdAt.toISOString(),
       answer: byId.get(row.answerId?.toString() ?? '') ?? null,
+      closeReason: row.closeReason ?? null,
     }));
   }
 
-  private async toAnswers(
-    rows: DoctorAnswerDocument[],
-  ): Promise<AnswerResponse[]> {
+  async toAnswers(rows: DoctorAnswerDocument[]): Promise<AnswerResponse[]> {
     const doctors = new Map<string, DoctorDocument>(
       (
         await this.doctors.listDoctors({
@@ -235,3 +325,12 @@ const nameOf = (slug: SpecialtySlug) => ({
   slug,
   name: specialties[slug].name,
 });
+
+function changeOf(
+  was: boolean | undefined,
+  isPublic: boolean,
+): QuestionEventKind {
+  if (was === isPublic) return 'edited';
+  if (isPublic) return 'published';
+  return was ? 'unpublished' : 'kept_private';
+}
