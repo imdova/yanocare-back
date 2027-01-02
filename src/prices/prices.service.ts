@@ -24,7 +24,8 @@ import {
 
 const day = 24 * 60 * 60 * 1000;
 /** Older prices must be checked again before a patient sees them. */
-export const freshDays = 30;
+const freshDays = 30;
+export const freshSince = () => new Date(Date.now() - freshDays * day);
 
 export interface PriceChange {
   slug: string;
@@ -60,6 +61,11 @@ export interface PlacePrice {
   preparation: string;
 }
 
+export interface PriceSummary {
+  count: number;
+  checkedAt: Date;
+}
+
 export interface PriceRange {
   places: number;
   from: number;
@@ -91,7 +97,7 @@ export class PricesService {
   ) {}
 
   /** How many prices each branch has today, and when the oldest was checked. */
-  async summaries(): Promise<Map<string, { count: number; checkedAt: Date }>> {
+  async summaries(): Promise<Map<string, PriceSummary>> {
     const rows = await this.prices.aggregate<{
       _id: Types.ObjectId;
       count: number;
@@ -206,7 +212,7 @@ export class PricesService {
       );
       await this.prices.updateMany(
         today(changed),
-        { validTo: now },
+        { validTo: now, closedBy: staffId },
         { session },
       );
       await this.prices.insertMany(
@@ -238,7 +244,7 @@ export class PricesService {
       .find({
         slug: { $in: slugs },
         validTo: null,
-        checkedAt: { $gte: new Date(Date.now() - freshDays * day) },
+        checkedAt: { $gte: freshSince() },
       })
       .exec();
   }

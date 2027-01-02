@@ -64,7 +64,8 @@ npm run admin:add -- name@example.com
 | `GET /ops/visits?view=`, `/ops/visits/:code`                                | Every visit to labs, scan centres and doctors, by whose turn it is                            |
 | `/ops/service-interests/...`                                                | Who waits for a closed service, the demand by area, and the calls made                        |
 | `/ops/...`                                                                  | The operations team: the queue, owners, deadlines, notes, items and offers                    |
-| `/ops/price-lists/...`                                                      | Hours and prices of each branch, kept in an Excel file                                        |
+| `/ops/price-lists/...`                                                      | Hours, prices and price changes of each branch, typed or from an Excel file                   |
+| `/ops/priced-items`, `/ops/priced-items/:slug`                              | One item across places, with its lowest, middle and highest price. Never for a place          |
 | `GET /catalogue/items/:slug/prices`                                         | The lowest and highest price today                                                            |
 | `/staff/bookings/...`                                                       | A lab or scan centre answers for its own branches. Operations can answer for any              |
 | `GET /doctors`, `GET /doctors/:slug`, `GET /doctors/practices/:id/slots`    | Doctors with a free time, one doctor, and the free times                                      |

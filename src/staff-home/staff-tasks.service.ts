@@ -10,6 +10,8 @@ import { Enquiry } from '../enquiries/enquiry.schema.js';
 import { Dispute } from '../finance/dispute.schema.js';
 import { LabScanRequest } from '../lab-scan-requests/lab-scan-request.schema.js';
 import { MedicineOrder } from '../medicine-orders/medicine-order.schema.js';
+import { BranchPrice } from '../prices/branch-price.schema.js';
+import { freshSince } from '../prices/prices.service.js';
 import { Provider } from '../providers/provider.schema.js';
 import { addDays, cairoDate } from '../shared/cairo-date.js';
 import { Branch } from '../providers/branch.schema.js';
@@ -30,6 +32,7 @@ export const taskKeys = [
   'visits',
   'appointments',
   'reviews',
+  'prices',
   'disputes',
   'branches',
   'licences',
@@ -100,7 +103,19 @@ export class StaffTasksService {
       this.task('visits', Booking, placeTurn, 'askedAt'),
       this.task('appointments', Appointment, placeTurn, 'askedAt'),
       this.weakReviews(),
+      this.oldPrices(),
     ];
+  }
+
+  /** Open branches whose prices went off the patients' screens. */
+  private async oldPrices(): Promise<StaffTask> {
+    const branches = await this.model(Branch).find({ verified: true }, '_id');
+    const old = await this.model(BranchPrice).distinct('branchId', {
+      branchId: { $in: branches.map(({ _id }) => _id) },
+      validTo: null,
+      checkedAt: { $lt: freshSince() },
+    });
+    return { key: 'prices', count: old.length, since: null };
   }
 
   /** Unhappy patients that nobody has settled it with yet. */

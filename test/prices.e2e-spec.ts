@@ -13,7 +13,7 @@ describe('Price lists (e2e)', () => {
 
   const hours = { opensAt: '00:00', closesAt: '23:59', closedDays: [] };
   const path = (branchId: string, action: string) =>
-    `/api/v1/ops/price-lists/${branchId}/${action}`;
+    `/api/v1/ops/price-lists/${branchId}/prices/${action}`;
 
   /** Prices are in pounds, as people type them. */
   const sheet = (prices: Record<string, number | null>) =>
@@ -38,7 +38,7 @@ describe('Price lists (e2e)', () => {
   ) =>
     test
       .http()
-      .post(path(branchId, action))
+      .post(path(branchId, `file/${action}`))
       .set('Cookie', clinic.staff)
       .attach('file', await sheet(prices), 'prices.xlsx');
   const openBranch = (branchId: string, homeCollectionFee: number | null) =>
@@ -109,7 +109,7 @@ describe('Price lists (e2e)', () => {
       .expect('Content-Type', /spreadsheetml/);
     const patient = await clinic.patients.signIn();
     await clinic
-      .call(patient, 'get', `/ops/price-lists/${clinic.lab}/file`)
+      .call(patient, 'get', `/ops/price-lists/${clinic.lab}/prices/file`)
       .expect(403);
   });
 
@@ -148,6 +148,82 @@ describe('Price lists (e2e)', () => {
     expect(await clinic.statusOf(cookie, `/requests/${reference}`)).toBe(
       'accepted',
     );
+  });
+
+  it('shows each branch, and lets the team type and confirm prices', async () => {
+    const lab = `/ops/price-lists/${clinic.lab}`;
+    const ops = (method: 'get' | 'post' | 'put', at: string, body?: object) =>
+      clinic.call(clinic.staff, method, at, body);
+    const cbc = { slug: 'cbc', exclusions: '', preparation: '' };
+    await ops('put', `${lab}/prices`, {
+      prices: [{ ...cbc, price: 20_000 }],
+    }).expect(200);
+    await ops('put', `${lab}/prices`, {
+      prices: [{ ...cbc, price: 25_000 }],
+    }).expect(200);
+    await ops('put', `${lab}/prices`, {
+      prices: [{ ...cbc, price: null }],
+    }).expect(200);
+    const changes = (await ops('get', `${lab}/changes`).expect(200)).body;
+    expect(changes).toMatchObject([
+      { slug: 'cbc', from: 25_000, to: null, by: { by: 'team' } },
+      { slug: 'cbc', from: 20_000, to: 25_000, by: { by: 'team' } },
+      { slug: 'cbc', from: null, to: 20_000, by: { by: 'team' } },
+    ]);
+
+    await upload(clinic.lab, 'save', { cbc: 200 });
+    await test
+      .model(BranchPrice)
+      .updateMany({}, { checkedAt: new Date('2026-01-01') });
+    const oldTask = async () =>
+      (await ops('get', '/staff/home').expect(200)).body.tasks.find(
+        ({ key }: { key: string }) => key === 'prices',
+      ).count;
+    expect(await oldTask()).toBe(1);
+    await ops('post', `${lab}/prices/confirm`).expect(204);
+    expect(await oldTask()).toBe(0);
+    const branch = (await ops('get', lab).expect(200)).body;
+    expect(branch).toMatchObject({ isOpen: true, prices: { count: 1 } });
+    expect(branch.itemCount).toBeGreaterThan(1);
+  });
+
+  it('compares one item across places, for the team only', async () => {
+    const second = await clinic.addBranch('lab');
+    const old = await clinic.addBranch('lab');
+    await upload(old, 'save', { cbc: 50 });
+    await test
+      .model(BranchPrice)
+      .updateMany({}, { checkedAt: new Date('2026-01-01') });
+    await upload(clinic.lab, 'save', { cbc: 200 });
+    await upload(second, 'save', { cbc: 300 });
+    await upload(clinic.unverified, 'save', { cbc: 900 });
+    const one = await clinic
+      .call(clinic.staff, 'get', '/ops/priced-items/cbc')
+      .expect(200);
+    expect(one.body).toMatchObject({
+      places: 2,
+      prices: { lowest: 20_000, highest: 30_000 },
+      offers: [
+        { price: 5_000, hidden: 'old' },
+        { price: 20_000, hidden: null },
+        { price: 30_000, hidden: null },
+        { price: 90_000, hidden: 'closed' },
+      ],
+    });
+    expect(one.body.changes).toHaveLength(4);
+    const all = await clinic
+      .call(clinic.staff, 'get', '/ops/priced-items')
+      .expect(200);
+    expect(
+      all.body.find(({ slug }: { slug: string }) => slug === 'tsh'),
+    ).toMatchObject({ places: 0, prices: null });
+    const manager = (await clinic.addStaff('place_manager', [clinic.lab]))
+      .cookie;
+    await clinic.call(manager, 'get', '/ops/priced-items').expect(403);
+    await clinic.call(manager, 'get', '/ops/priced-items/cbc').expect(403);
+    await clinic
+      .call(manager, 'get', `/ops/price-lists/${clinic.lab}`)
+      .expect(403);
   });
 
   it('leaves it to a person when something is missing', async () => {

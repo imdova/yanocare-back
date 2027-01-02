@@ -22,29 +22,31 @@ import { CatalogueService } from '../catalogue/catalogue.service.js';
 import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { referenceSchema } from '../lab-scan-requests/lab-scan-requests.schemas.js';
 import type { SendOffers } from '../offers/offers.schemas.js';
-import {
-  toBranchResponse,
-  type BranchResponse,
-} from '../providers/branch.response.js';
-import { itemKindOf } from '../providers/provider.schema.js';
 import { ProvidersService } from '../providers/providers.service.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
 import { PriceListOffersService } from './price-list-offers.service.js';
 import { PriceFile, sendPriceFile } from './price-file.js';
-import { visitDetailsSchema, type VisitDetails } from './prices.schemas.js';
+import {
+  PriceBoardService,
+  type ComparedItem,
+  type ItemComparison,
+  type PriceChangeEntry,
+  type PricedBranch,
+} from './price-board.service.js';
+import {
+  savePricesSchema,
+  visitDetailsSchema,
+  type SavePrices,
+  type VisitDetails,
+} from './prices.schemas.js';
 import {
   PricesService,
   type PlacePrice,
   type PriceFileResult,
+  type PriceList,
   type PriceRange,
 } from './prices.service.js';
-
-export interface PricedBranchResponse extends BranchResponse {
-  hours: VisitDetails['hours'] | null;
-  homeCollectionFee: number | null;
-  prices: { count: number; checkedAt: Date } | null;
-}
 
 export interface PackageResponse {
   slug: string;
@@ -53,6 +55,8 @@ export interface PackageResponse {
   tests: { slug: string; name: LocalizedText }[];
   prices: PlacePrice[];
 }
+
+const BranchId = () => Param('branchId', { schema: objectIdSchema });
 
 @Controller('packages')
 export class PackagesController {
@@ -103,6 +107,7 @@ export class ItemPricesController {
 export class PricesController {
   constructor(
     private readonly prices: PricesService,
+    private readonly board: PriceBoardService,
     private readonly providers: ProvidersService,
     private readonly priceListOffers: PriceListOffersService,
     private readonly audit: AuditService,
@@ -110,18 +115,61 @@ export class PricesController {
 
   @Get('price-lists')
   @ApiOperation({ summary: 'Every branch, its hours and how many prices' })
-  async branches(): Promise<PricedBranchResponse[]> {
-    const [branches, summaries] = await Promise.all([
-      this.providers.listBranches({}),
-      this.prices.summaries(),
-    ]);
-    const priced = branches.filter(({ provider }) => itemKindOf[provider.type]);
-    return priced.map((place) => ({
-      ...toBranchResponse(place),
-      hours: place.branch.hours ?? null,
-      homeCollectionFee: place.branch.homeCollectionFee ?? null,
-      prices: summaries.get(place.branch._id.toString()) ?? null,
-    }));
+  branches(): Promise<PricedBranch[]> {
+    return this.board.branches();
+  }
+
+  @Get('priced-items')
+  @ApiOperation({ summary: 'Every item, and what places charge for it' })
+  compare(): Promise<ComparedItem[]> {
+    return this.board.compare();
+  }
+
+  @Get('priced-items/:slug')
+  @ApiOperation({ summary: 'One item in every place, and its last changes' })
+  compareOne(
+    @Param('slug', { schema: slugSchema }) slug: string,
+  ): Promise<ItemComparison> {
+    return this.board.compareOne(slug);
+  }
+
+  @Get('price-lists/:branchId')
+  branch(@BranchId() branchId: string): Promise<PricedBranch> {
+    return this.board.branch(branchId);
+  }
+
+  @Get('price-lists/:branchId/changes')
+  @ApiOperation({ summary: 'What changed, who changed it, latest first' })
+  changes(@BranchId() branchId: string): Promise<PriceChangeEntry[]> {
+    return this.board.changes(branchId);
+  }
+
+  @Get('price-lists/:branchId/prices')
+  @ApiOperation({
+    summary: 'Every item the branch could offer, with its price',
+  })
+  list(@BranchId() branchId: string): Promise<PriceList> {
+    return this.prices.list(branchId);
+  }
+
+  @Put('price-lists/:branchId/prices')
+  @ApiOperation({ summary: 'Save the items that changed. Others stay' })
+  savePrices(
+    @CurrentUser() user: UserDocument,
+    @BranchId() branchId: string,
+    @Body({ schema: savePricesSchema }) { prices }: SavePrices,
+  ): Promise<PriceFileResult> {
+    return this.prices.save(branchId, prices, user._id);
+  }
+
+  @Post('price-lists/:branchId/prices/confirm')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'The place told us its prices are still right' })
+  confirm(
+    @CurrentUser() user: UserDocument,
+    @BranchId() branchId: string,
+  ): Promise<void> {
+    return this.prices.confirm(branchId, user._id);
   }
 
   @Put('price-lists/:branchId/visits')
@@ -129,7 +177,7 @@ export class PricesController {
   @ApiOperation({ summary: 'Opening hours and the home collection fee' })
   async setVisits(
     @CurrentUser() user: UserDocument,
-    @Param('branchId', { schema: objectIdSchema }) branchId: string,
+    @BranchId() branchId: string,
     @Body({ schema: visitDetailsSchema })
     { hours, homeCollectionFee }: VisitDetails,
   ): Promise<void> {
@@ -140,35 +188,33 @@ export class PricesController {
     await this.audit.record(user._id, 'branch_changed', branchId);
   }
 
-  @Get('price-lists/:branchId/file')
+  @Get('price-lists/:branchId/prices/file')
   @ApiOperation({ summary: 'An Excel file to fill in, with today’s prices' })
-  async download(
-    @Param('branchId', { schema: objectIdSchema }) branchId: string,
-  ): Promise<StreamableFile> {
+  async download(@BranchId() branchId: string): Promise<StreamableFile> {
     return sendPriceFile(await this.prices.sheet(branchId));
   }
 
-  @Post('price-lists/:branchId/check')
+  @Post('price-lists/:branchId/prices/file/check')
   @HttpCode(HttpStatus.OK)
   @PriceFile()
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'What the file would change. Saves nothing' })
   check(
-    @Param('branchId', { schema: objectIdSchema }) branchId: string,
+    @BranchId() branchId: string,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<PriceFileResult> {
     if (!file) throw new ApiException('price_file_invalid');
     return this.prices.check(branchId, file.buffer);
   }
 
-  @Post('price-lists/:branchId/save')
+  @Post('price-lists/:branchId/prices/file/save')
   @HttpCode(HttpStatus.OK)
   @PriceFile()
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Save the file, if no row needs correcting' })
   save(
     @CurrentUser() user: UserDocument,
-    @Param('branchId', { schema: objectIdSchema }) branchId: string,
+    @BranchId() branchId: string,
     @UploadedFile() file?: Express.Multer.File,
   ): Promise<PriceFileResult> {
     if (!file) throw new ApiException('price_file_invalid');
