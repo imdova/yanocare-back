@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
+import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
@@ -40,6 +41,7 @@ export class ClinicController {
   constructor(
     private readonly clinic: ClinicService,
     private readonly appointments: AppointmentsService,
+    private readonly audit: AuditService,
   ) {}
 
   @Get()
@@ -65,12 +67,13 @@ export class ClinicController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Roles('place_manager', 'operations', 'admin')
   @ApiOperation({ summary: 'Hours, prices and days off of one doctor here' })
-  saveSchedule(
+  async saveSchedule(
     @CurrentUser() user: UserDocument,
     @Param('id', { schema: objectIdSchema }) id: string,
     @Body({ schema: saveScheduleSchema }) schedule: SaveSchedule,
   ): Promise<void> {
-    return this.clinic.saveSchedule(user, id, schedule);
+    await this.clinic.saveSchedule(user, id, schedule);
+    await this.audit.record(user._id, 'doctor_changed', id);
   }
 
   @Post('appointments/:code/confirm')

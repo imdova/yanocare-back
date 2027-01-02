@@ -1,9 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
-import {
-  StoredFile,
-  StoredFileSchema,
-} from '../infrastructure/files/stored-file.js';
+import { Paper, PaperSchema } from '../infrastructure/files/stored-file.js';
 
 export const providerTypes = [
   'lab',
@@ -22,21 +19,14 @@ export const itemKindOf: Partial<Record<ProviderType, 'test' | 'scan'>> = {
 export const paperKinds = ['licence', 'tax_card', 'contract'] as const;
 export type PaperKind = (typeof paperKinds)[number];
 
-/** A paper the place gave us. A new one of the same kind replaces it. */
+/** One of each kind. */
 @Schema()
-export class Paper extends StoredFile {
+export class PlacePaper extends Paper {
   @Prop({ type: String, required: true, enum: paperKinds })
   kind: PaperKind;
-
-  /** As it was called on the computer it came from. */
-  @Prop({ type: String, required: true })
-  name: string;
-
-  @Prop({ type: Date, required: true })
-  addedAt: Date;
 }
-const PaperSchema = SchemaFactory.createForClass(Paper);
-PaperSchema.add(StoredFileSchema);
+const PlacePaperSchema = SchemaFactory.createForClass(PlacePaper);
+PlacePaperSchema.add(PaperSchema);
 
 /** Who answers for the place when something about the agreement comes up. */
 @Schema({ _id: false })
@@ -97,8 +87,8 @@ export class Provider {
   @Prop({ type: String })
   contractTo?: string;
 
-  @Prop({ type: [PaperSchema], required: true, default: [] })
-  papers: Paper[];
+  @Prop({ type: [PlacePaperSchema], required: true, default: [] })
+  papers: PlacePaper[];
 }
 
 export type ProviderDocument = HydratedDocument<Provider>;

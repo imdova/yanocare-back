@@ -16,6 +16,8 @@ export const auditActions = [
   'catalogue_changed',
   'account_deleted',
   'doctor_changed',
+  'doctor_opened',
+  'doctor_closed',
   'order_file_viewed',
   'quote_file_viewed',
   'interests_exported',

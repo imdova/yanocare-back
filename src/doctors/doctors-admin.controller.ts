@@ -10,20 +10,14 @@ import {
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { z } from 'zod';
-import { AreasService } from '../areas/areas.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Roles, RolesGuard } from '../auth/roles.guard.js';
 import { SessionGuard } from '../auth/session.guard.js';
 import type { UserDocument } from '../auth/user.schema.js';
+import type { LocalizedText } from '../infrastructure/http/localized-text.js';
 import { objectIdSchema } from '../shared/object-id.schema.js';
 import { slugSchema } from '../shared/slug.schema.js';
-import {
-  toDoctorResponse,
-  toScheduleResponse,
-  type DoctorResponse,
-  type ScheduleResponse,
-} from './doctor.response.js';
 import {
   saveDoctorSchema,
   saveScheduleSchema,
@@ -33,11 +27,12 @@ import {
 import { DoctorsService } from './doctors.service.js';
 
 const verifySchema = z.strictObject({ verified: z.boolean() });
+const activeSchema = z.strictObject({ active: z.boolean() });
 
-export interface ManagedDoctor extends DoctorResponse {
-  licenceNumber: string;
+export interface DoctorName {
+  slug: string;
+  name: LocalizedText;
   verified: boolean;
-  practices: ScheduleResponse[];
 }
 
 @Controller('admin/doctors')
@@ -46,27 +41,20 @@ export interface ManagedDoctor extends DoctorResponse {
 export class DoctorsAdminController {
   constructor(
     private readonly doctors: DoctorsService,
-    private readonly areas: AreasService,
     private readonly audit: AuditService,
   ) {}
 
   /** Operations choose who answered a question. Only administrators change it. */
   @Get()
   @Roles('operations', 'admin')
-  @ApiOperation({ summary: 'Every doctor, shown to patients or not' })
-  async list(): Promise<ManagedDoctor[]> {
-    const [doctors, practices, areas] = await Promise.all([
-      this.doctors.listDoctors(),
-      this.doctors.load({}),
-      this.areas.activeById(),
-    ]);
-    return doctors.map((doctor) => ({
-      ...toDoctorResponse(doctor),
-      licenceNumber: doctor.licenceNumber,
+  @ApiOperation({
+    summary: 'The name of every doctor, shown to patients or not',
+  })
+  async list(): Promise<DoctorName[]> {
+    return (await this.doctors.listDoctors()).map((doctor) => ({
+      slug: doctor.slug,
+      name: { ar: doctor.nameAr, en: doctor.nameEn },
       verified: doctor.verified,
-      practices: practices
-        .filter((found) => found.doctor._id.equals(doctor._id))
-        .map((found) => toScheduleResponse(found, areas)),
     }));
   }
 
@@ -91,7 +79,11 @@ export class DoctorsAdminController {
     @Body({ schema: verifySchema }) { verified }: z.infer<typeof verifySchema>,
   ): Promise<void> {
     await this.doctors.setVerified(slug, verified);
-    await this.audit.record(admin._id, 'doctor_changed', slug);
+    await this.audit.record(
+      admin._id,
+      verified ? 'doctor_opened' : 'doctor_closed',
+      slug,
+    );
   }
 
   @Put(':slug/clinics/:branchId')
@@ -104,6 +96,19 @@ export class DoctorsAdminController {
     @Body({ schema: saveScheduleSchema }) schedule: SaveSchedule,
   ): Promise<void> {
     await this.doctors.savePractice(slug, branchId, schedule);
+    await this.audit.record(admin._id, 'doctor_changed', slug);
+  }
+
+  @Put(':slug/clinics/:branchId/active')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Stop or start the work of a doctor at a clinic' })
+  async setActive(
+    @CurrentUser() admin: UserDocument,
+    @Param('slug', { schema: slugSchema }) slug: string,
+    @Param('branchId', { schema: objectIdSchema }) branchId: string,
+    @Body({ schema: activeSchema }) { active }: z.infer<typeof activeSchema>,
+  ): Promise<void> {
+    await this.doctors.setActive(slug, branchId, active);
     await this.audit.record(admin._id, 'doctor_changed', slug);
   }
 }

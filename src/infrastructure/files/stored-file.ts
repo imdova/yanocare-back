@@ -17,4 +17,17 @@ export class StoredFile {
 }
 export const StoredFileSchema = SchemaFactory.createForClass(StoredFile);
 
+/** A paper someone gave the team, such as a licence. A new one replaces it. */
+@Schema()
+export class Paper extends StoredFile {
+  /** As it was called on the computer it came from. */
+  @Prop({ type: String, required: true })
+  name: string;
+
+  @Prop({ type: Date, required: true })
+  addedAt: Date;
+}
+export const PaperSchema = SchemaFactory.createForClass(Paper);
+PaperSchema.add(StoredFileSchema);
+
 export type NewStoredFile = Omit<StoredFile, '_id'>;

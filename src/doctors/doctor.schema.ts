@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
+import { Paper, PaperSchema } from '../infrastructure/files/stored-file.js';
 import { specialtySlugs, type SpecialtySlug } from './specialties.js';
 
 export const doctorRanks = ['specialist', 'consultant'] as const;
@@ -41,8 +42,19 @@ export class Doctor {
   @Prop({ type: String, required: true })
   licenceNumber: string;
 
+  /** YYYY-MM-DD. Needed before the doctor is shown. */
+  @Prop({ type: String })
+  licenceEndsOn?: string;
+
+  @Prop({ type: PaperSchema })
+  licencePaper?: Paper;
+
   @Prop({ type: Boolean, required: true, default: false })
   verified: boolean;
+
+  /** When an administrator hid a doctor who was shown before. */
+  @Prop({ type: Date })
+  closedAt?: Date;
 }
 
 export type DoctorDocument = HydratedDocument<Doctor>;
