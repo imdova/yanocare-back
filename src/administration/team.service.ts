@@ -25,7 +25,7 @@ export interface TeamMember {
   linkEndsAt: string | null;
   lastSignInAt: string | null;
   isSignedIn: boolean;
-  /** Patient requests that are still open and have this person's name. */
+  /** Open patient requests that this person follows now. */
   openRequests: number;
   closed: { at: string; by: string | null } | null;
 }
@@ -44,7 +44,8 @@ export class TeamService {
     const team = await this.accounts.list();
     const ids = team.map(({ _id }) => _id);
     const gone = team.filter(({ active }) => !active);
-    const [sessions, requests, entries] = await Promise.all([
+    const [followers, sessions, requests, entries] = await Promise.all([
+      this.followerIds(),
       countBy(this.connection, Session, 'userId', {
         userId: { $in: ids },
         expiresAt: { $gt: new Date() },
@@ -76,7 +77,7 @@ export class TeamService {
           state === 'waiting' ? user.inviteExpiresAt!.toISOString() : null,
         lastSignInAt: user.lastSignInAt?.toISOString() ?? null,
         isSignedIn: sessions.has(id),
-        openRequests: state === 'closed' ? 0 : (requests.get(id) ?? 0),
+        openRequests: followers.has(id) ? (requests.get(id) ?? 0) : 0,
         closed:
           state === 'closed' && closing
             ? {
@@ -86,6 +87,11 @@ export class TeamService {
             : null,
       };
     });
+  }
+  /** Only these keep their requests. The others' are free for the team. */
+  private async followerIds(): Promise<Set<string>> {
+    const followers = await this.users.followers();
+    return new Set(followers.map(({ id }) => id));
   }
 }
 
