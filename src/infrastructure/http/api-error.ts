@@ -73,6 +73,13 @@ export const apiErrors = {
       en: 'We cannot send a code right now. Please try again later.',
     },
   },
+  item_exists: {
+    status: HttpStatus.CONFLICT,
+    message: {
+      ar: 'الكود ده مستخدم لبند تاني. اختار كود مختلف.',
+      en: 'Another item already has this code. Choose a different one.',
+    },
+  },
   item_not_found: {
     status: HttpStatus.NOT_FOUND,
     message: {

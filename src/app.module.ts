@@ -6,6 +6,7 @@ import { AreasModule } from './areas/areas.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { CareServicesModule } from './care-services/care-services.module.js';
+import { CatalogueAdminModule } from './catalogue-admin/catalogue-admin.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { envSchema } from './config/env.schema.js';
 import { DoctorQuestionsModule } from './doctor-questions/doctor-questions.module.js';
@@ -43,6 +44,7 @@ import { WrittenQuotesModule } from './written-quotes/written-quotes.module.js';
     ServiceInterestsModule,
     AuthModule,
     CatalogueModule,
+    CatalogueAdminModule,
     LabScanRequestsModule,
     OffersModule,
     BookingsModule,
